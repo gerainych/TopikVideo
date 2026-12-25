@@ -38,8 +38,10 @@ enum class TorrentSearchMode {
 /** Пользовательские настройки приложения (хранятся в DataStore Preferences). */
 data class AppSettings(
     val tmdbApiKey: String = DEFAULT_TMDB_API_KEY,
-    val tmdbApiUrl: String = DEFAULT_TMDB_API_URL,
-    val tmdbImageUrl: String = DEFAULT_TMDB_IMAGE_URL,
+    /** Пусто — стандартный прокси-воркер (см. TmdbEndpoints.DEFAULT_API_BASE). */
+    val tmdbApiUrl: String = "",
+    /** Пусто — стандартный прокси-воркер (см. TmdbEndpoints.DEFAULT_IMAGE_BASE). */
+    val tmdbImageUrl: String = "",
     val torznabUrl: String = "",
     val torznabApiKey: String = "",
     val preferredPlayer: PlayerType = PlayerType.EXOPLAYER,
@@ -68,11 +70,5 @@ data class AppSettings(
 
         /** Убирает пробелы, переносы строк и прочие whitespace-символы из TMDB API key. */
         fun sanitizeTmdbApiKey(raw: String): String = raw.filterNot { it.isWhitespace() }
-
-        /** Сервер TMDB API по умолчанию: прокси-воркер Cloudflare. */
-        const val DEFAULT_TMDB_API_URL = "https://round-mouse-5b42.gerainych.workers.dev/"
-
-        /** Сервер картинок TMDB по умолчанию: прокси-воркер Cloudflare. */
-        const val DEFAULT_TMDB_IMAGE_URL = "https://round-mouse-5b42.gerainych.workers.dev"
     }
 }

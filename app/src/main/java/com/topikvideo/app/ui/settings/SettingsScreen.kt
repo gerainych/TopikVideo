@@ -27,12 +27,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.data.settings.TorrentSearchMode
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.theme.TopikColors
+
+/** Подсказка для пустых полей серверов: пустое значение — стандартный прокси-воркер. */
+private const val EMPTY_SERVER_HINT = "Пусто = стандартный сервер"
 
 /** Экран настроек TopikVideo (адаптирован под D-Pad Android TV и сенсорный ввод). */
 @Composable
@@ -75,14 +77,14 @@ fun SettingsScreen(
                     title = "Каталог и постеры · TMDB",
                     subtitle = "Запросы идут через прокси-воркер Cloudflare, который сам " +
                         "подставляет авторизацию (Bearer) — API-ключ вводить не нужно. " +
-                        "Серверы можно заменить своим прокси-доменом: пути /3/ для API и /t/p/ " +
-                        "для картинок добавляются автоматически.",
+                        "Оставьте поля пустыми для стандартного сервера или укажите свой " +
+                        "прокси-домен: пути /3/ для API и /t/p/ для картинок добавляются автоматически.",
                 ) {
                     SettingsLockableField(
                         value = state.tmdbApiUrl,
                         onValueChange = viewModel::onTmdbApiUrlChange,
                         label = "Сервер TMDB API",
-                        placeholder = AppSettings.DEFAULT_TMDB_API_URL,
+                        placeholder = EMPTY_SERVER_HINT,
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Uri,
@@ -94,7 +96,7 @@ fun SettingsScreen(
                         value = state.tmdbImageUrl,
                         onValueChange = viewModel::onTmdbImageUrlChange,
                         label = "Сервер картинок TMDB",
-                        placeholder = AppSettings.DEFAULT_TMDB_IMAGE_URL,
+                        placeholder = EMPTY_SERVER_HINT,
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Uri,

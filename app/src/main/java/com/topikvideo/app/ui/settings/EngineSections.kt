@@ -27,7 +27,7 @@ fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             PlayerOptionCard(
                 title = "TorrServer",
-                description = "Рекомендуется для TV Stick: приложение только открывает поток.",
+                description = "Рекомендуется для слабых устройств: приложение только открывает поток.",
                 selected = state.torrentEngine == TorrentEngineType.EXTERNAL,
                 onClick = { viewModel.selectEngine(TorrentEngineType.EXTERNAL) },
                 modifier = Modifier.weight(1f),

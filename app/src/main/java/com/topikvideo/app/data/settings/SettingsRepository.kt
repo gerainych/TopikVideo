@@ -43,12 +43,12 @@ class SettingsRepository(context: Context) {
     }
 
     suspend fun updateTmdbApiUrl(value: String) {
-        val normalized = value.trim().ifBlank { AppSettings.DEFAULT_TMDB_API_URL }
+        val normalized = value.trim()
         edit { prefs -> prefs[Keys.TMDB_API_URL] = normalized }
     }
 
     suspend fun updateTmdbImageUrl(value: String) {
-        val normalized = value.trim().ifBlank { AppSettings.DEFAULT_TMDB_IMAGE_URL }
+        val normalized = value.trim()
         edit { prefs -> prefs[Keys.TMDB_IMAGE_URL] = normalized }
     }
 
@@ -93,8 +93,8 @@ class SettingsRepository(context: Context) {
     ) {
         edit { prefs ->
             prefs[Keys.TMDB_API_KEY] = AppSettings.sanitizeTmdbApiKey(tmdbApiKey)
-            prefs[Keys.TMDB_API_URL] = tmdbApiUrl.trim().ifBlank { AppSettings.DEFAULT_TMDB_API_URL }
-            prefs[Keys.TMDB_IMAGE_URL] = tmdbImageUrl.trim().ifBlank { AppSettings.DEFAULT_TMDB_IMAGE_URL }
+            prefs[Keys.TMDB_API_URL] = tmdbApiUrl.trim()
+            prefs[Keys.TMDB_IMAGE_URL] = tmdbImageUrl.trim()
             prefs[Keys.TORZNAB_URL] = torznabUrl.trim()
             prefs[Keys.TORZNAB_API_KEY] = torznabApiKey.trim()
             prefs[Keys.TORRSERVER_URL] = torrServerUrl.trim()
@@ -110,12 +110,8 @@ class SettingsRepository(context: Context) {
         tmdbApiKey = AppSettings.sanitizeTmdbApiKey(this[Keys.TMDB_API_KEY].orEmpty())
             .takeIf { it.isNotBlank() }
             ?: AppSettings.DEFAULT_TMDB_API_KEY,
-        tmdbApiUrl = this[Keys.TMDB_API_URL]
-            ?.takeIf { it.isNotBlank() }
-            ?: AppSettings.DEFAULT_TMDB_API_URL,
-        tmdbImageUrl = this[Keys.TMDB_IMAGE_URL]
-            ?.takeIf { it.isNotBlank() }
-            ?: AppSettings.DEFAULT_TMDB_IMAGE_URL,
+        tmdbApiUrl = cleanServer(this[Keys.TMDB_API_URL]),
+        tmdbImageUrl = cleanServer(this[Keys.TMDB_IMAGE_URL]),
         torznabUrl = this[Keys.TORZNAB_URL].orEmpty(),
         torznabApiKey = this[Keys.TORZNAB_API_KEY].orEmpty(),
         preferredPlayer = parsePlayer(this[Keys.PREFERRED_PLAYER]),
@@ -136,6 +132,20 @@ class SettingsRepository(context: Context) {
 
     private fun parseSearchMode(raw: String?): TorrentSearchMode =
         TorrentSearchMode.entries.firstOrNull { it.name == raw } ?: TorrentSearchMode.BUILTIN
+
+    /**
+     * Пустое значение — стандартный прокси-воркер (решается в TmdbEndpoints).
+     * Старый сохранённый адрес воркера по умолчанию тоже считаем пустым, чтобы
+     * поле в UI оставалось пустым с подсказкой.
+     */
+    private fun cleanServer(raw: String?): String {
+        val value = raw.orEmpty().trim()
+        return if (value.trimEnd('/') == LEGACY_PROXY_SERVER) "" else value
+    }
+
+    private companion object {
+        const val LEGACY_PROXY_SERVER = "https://round-mouse-5b42.gerainych.workers.dev"
+    }
 
     private object Keys {
         val TMDB_API_KEY = stringPreferencesKey("tmdb_api_key")

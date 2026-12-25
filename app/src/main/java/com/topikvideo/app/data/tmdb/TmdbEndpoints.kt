@@ -18,28 +18,30 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 object TmdbEndpoints {
 
-    const val DEFAULT_API_SERVER = "https://round-mouse-5b42.gerainych.workers.dev/"
-    const val DEFAULT_IMAGE_SERVER = "https://round-mouse-5b42.gerainych.workers.dev/"
+    /** Стандартный прокси-воркер Cloudflare: база API уже содержит путь /3/. */
+    const val DEFAULT_API_BASE = "https://round-mouse-5b42.gerainych.workers.dev/3/"
 
-    /** Прокси-воркер Cloudflare: он же реальный хост API и картинок TMDB. */
-    private const val OFFICIAL_API_BASE = "https://round-mouse-5b42.gerainych.workers.dev/3/"
-    private const val OFFICIAL_IMAGE_BASE = "https://round-mouse-5b42.gerainych.workers.dev/t/p/"
+    /** Стандартный прокси-воркер Cloudflare: база картинок уже содержит путь /t/p/. */
+    const val DEFAULT_IMAGE_BASE = "https://round-mouse-5b42.gerainych.workers.dev/t/p/"
 
     private const val API_PATH = "3"
     private const val IMAGE_PATH = "t/p"
 
+    /** Пустой адрес — стандартный прокси-воркер; свой адрес используется как есть. */
     fun apiBase(server: String): String {
-        val url = server.trim().toHttpUrlOrNull() ?: return OFFICIAL_API_BASE
+        if (server.isBlank()) return DEFAULT_API_BASE
+        val url = server.trim().toHttpUrlOrNull() ?: return DEFAULT_API_BASE
         return when (url.host.lowercase()) {
-            "themoviedb.org", "www.themoviedb.org", "api.themoviedb.org" -> OFFICIAL_API_BASE
+            "themoviedb.org", "www.themoviedb.org", "api.themoviedb.org" -> DEFAULT_API_BASE
             else -> url.withPathSuffix(API_PATH)
         }
     }
 
     fun imageBase(server: String): String {
-        val url = server.trim().toHttpUrlOrNull() ?: return OFFICIAL_IMAGE_BASE
+        if (server.isBlank()) return DEFAULT_IMAGE_BASE
+        val url = server.trim().toHttpUrlOrNull() ?: return DEFAULT_IMAGE_BASE
         return when (url.host.lowercase()) {
-            "tmdb.org", "www.tmdb.org", "image.tmdb.org" -> OFFICIAL_IMAGE_BASE
+            "tmdb.org", "www.tmdb.org", "image.tmdb.org" -> DEFAULT_IMAGE_BASE
             else -> url.withPathSuffix(IMAGE_PATH)
         }
     }
@@ -50,7 +52,8 @@ object TmdbEndpoints {
      * можно писать без начального слэша и без «3/».
      */
     fun normalizeApiBase(baseUrl: String): String {
-        val url = baseUrl.trim().toHttpUrlOrNull() ?: return OFFICIAL_API_BASE
+        if (baseUrl.isBlank()) return DEFAULT_API_BASE
+        val url = baseUrl.trim().toHttpUrlOrNull() ?: return DEFAULT_API_BASE
         return url.withPathSuffix(API_PATH)
     }
 

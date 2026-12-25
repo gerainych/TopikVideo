@@ -36,8 +36,8 @@ sealed interface SettingsMessage {
 
 data class SettingsUiState(
     val tmdbApiKey: String = AppSettings.DEFAULT_TMDB_API_KEY,
-    val tmdbApiUrl: String = AppSettings.DEFAULT_TMDB_API_URL,
-    val tmdbImageUrl: String = AppSettings.DEFAULT_TMDB_IMAGE_URL,
+    val tmdbApiUrl: String = "",
+    val tmdbImageUrl: String = "",
     val torznabUrl: String = "",
     val torznabApiKey: String = "",
     val preferredPlayer: PlayerType = PlayerType.EXOPLAYER,
@@ -220,16 +220,17 @@ class SettingsViewModel(
         val state = _uiState.value
         if (state.isSaving) return
 
-        val tmdbApiUrl = state.tmdbApiUrl.trim().ifEmpty { AppSettings.DEFAULT_TMDB_API_URL }
-        if (!isHttpUrl(tmdbApiUrl)) {
+        // Пустые значения допустимы: под капотом используется стандартный прокси-воркер.
+        val tmdbApiUrl = state.tmdbApiUrl.trim()
+        if (tmdbApiUrl.isNotEmpty() && !isHttpUrl(tmdbApiUrl)) {
             _uiState.update {
                 it.copy(message = SettingsMessage.Error("Сервер TMDB API должен начинаться с http:// или https://"))
             }
             return
         }
 
-        val tmdbImageUrl = state.tmdbImageUrl.trim().ifEmpty { AppSettings.DEFAULT_TMDB_IMAGE_URL }
-        if (!isHttpUrl(tmdbImageUrl)) {
+        val tmdbImageUrl = state.tmdbImageUrl.trim()
+        if (tmdbImageUrl.isNotEmpty() && !isHttpUrl(tmdbImageUrl)) {
             _uiState.update {
                 it.copy(message = SettingsMessage.Error("Сервер картинок TMDB должен начинаться с http:// или https://"))
             }
