@@ -1,0 +1,69 @@
+package com.topikvideo.app.domain.model
+
+/** Разрешение видео; порядок объявления — порядок показа зрителю. */
+enum class VideoQuality(val label: String) {
+    UHD_4K("4K"),
+    FULL_HD("1080p"),
+    HD("720p"),
+    OTHER("Другое качество"),
+}
+
+/** Озвучка / студия; порядок объявления — порядок показа зрителю. */
+enum class Voiceover(val label: String) {
+    DUB("Дубляж"),
+    HDREZKA("HDRezka"),
+    LOSTFILM("LostFilm"),
+    KUBIK("Кубик в кубе"),
+    NEWSTUDIO("NewStudio"),
+    BAIBAKO("BaibaKo"),
+    ALEXFILM("AlexFilm"),
+    JASKIER("Jaskier"),
+    NEWCOMERS("NewComers"),
+    AMEDIA("Amedia"),
+    COLDFILM("ColdFilm"),
+    TVSHOWS("TVShows"),
+    KURAZH("Кураж-Бамбей"),
+    VIRUSEPROJECT("ViruseProject"),
+    IDEAFILM("IdeaFilm"),
+    ANILIBRIA("AniLibria"),
+    MULTI("Многоголосый"),
+    DUAL("Двухголосый"),
+    AUTHOR("Авторский"),
+    ORIGINAL("Оригинал"),
+    UNKNOWN("Озвучка не указана"),
+}
+
+/** Откуда запускать воспроизведение. Зрителю не показывается. */
+sealed class PlaybackSource {
+    class Magnet(val uri: String) : PlaybackSource()
+
+    /** Ссылка индексатора на .torrent (может перенаправлять на magnet). */
+    class TorrentUrl(val url: String) : PlaybackSource()
+}
+
+/** Вариант просмотра без технических P2P-метрик. */
+class ReleaseOption(
+    val id: String,
+    val quality: VideoQuality,
+    val hdr: Boolean,
+    val dolbyVision: Boolean,
+    val voiceovers: Set<Voiceover>,
+    val sizeBytes: Long?,
+    /** true — раздача содержит несколько серий (сезон или его часть). */
+    val isSeasonPack: Boolean,
+    val source: PlaybackSource,
+)
+
+data class VoiceoverGroup(val voiceover: Voiceover, val options: List<ReleaseOption>)
+
+data class QualityGroup(val quality: VideoQuality, val voiceovers: List<VoiceoverGroup>)
+
+data class ReleaseCatalog(val groups: List<QualityGroup>) {
+    val isEmpty: Boolean get() = groups.isEmpty()
+}
+
+/** Данные TMDB вместе с раздачами: ошибка поиска раздач не мешает показать карточку. */
+data class MediaWithReleases(
+    val details: MediaDetails,
+    val releases: Result<ReleaseCatalog>,
+)

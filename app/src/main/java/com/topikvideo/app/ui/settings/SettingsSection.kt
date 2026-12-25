@@ -1,0 +1,184 @@
+package com.topikvideo.app.ui.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.topikvideo.app.torrent.EngineStatus
+import com.topikvideo.app.ui.theme.TopikColors
+
+/** Заголовок экрана «Настройки» и бейдж состояния движка. */
+@Composable
+fun SettingsHeader(
+    engineStatus: EngineStatus,
+    trackersCount: Int,
+    external: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // Бейдж под заголовком: рядом он на узком экране сжимал бы текст в столбик.
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = "TopikVideo",
+            style = MaterialTheme.typography.headlineLarge,
+            color = TopikColors.TextPrimary,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Настройки источников и воспроизведения",
+            style = MaterialTheme.typography.bodyLarge,
+            color = TopikColors.TextSecondary,
+        )
+        if (!external) {
+            Spacer(Modifier.height(12.dp))
+            EngineBadge(engineStatus = engineStatus, trackersCount = trackersCount)
+        }
+    }
+}
+
+@Composable
+private fun EngineBadge(engineStatus: EngineStatus, trackersCount: Int) {
+    val (label, color) = when (engineStatus) {
+        EngineStatus.RUNNING -> "Движок: работает" to TopikColors.Success
+        EngineStatus.STARTING -> "Движок: запускается" to TopikColors.Accent
+        EngineStatus.ERROR -> "Движок: ошибка" to TopikColors.Error
+        EngineStatus.STOPPED -> "Движок: остановлен" to TopikColors.TextSecondary
+    }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(TopikColors.Card)
+            .border(1.dp, Color(0xFF23262E), RoundedCornerShape(50))
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = "$label · трекеров: $trackersCount",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TopikColors.TextSecondary,
+        )
+    }
+}
+
+/** Карточка-секция настроек с заголовком и пояснением. */
+@Composable
+fun SettingsSection(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = TopikColors.Card,
+        border = BorderStroke(1.dp, Color(0xFF23262E)),
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = TopikColors.TextPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TopikColors.TextSecondary,
+            )
+            Spacer(Modifier.height(18.dp))
+            content()
+        }
+    }
+}
+
+/** Поле ввода в едином стиле приложения. */
+@Composable
+fun SettingsTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        label = { Text(label) },
+        placeholder = { Text(placeholder, color = TopikColors.TextSecondary.copy(alpha = 0.6f)) },
+        singleLine = true,
+        isError = isError,
+        keyboardOptions = keyboardOptions,
+        shape = RoundedCornerShape(14.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = TopikColors.TextPrimary,
+            unfocusedTextColor = TopikColors.TextPrimary,
+            disabledTextColor = TopikColors.TextSecondary,
+            focusedContainerColor = TopikColors.FieldBackground,
+            unfocusedContainerColor = TopikColors.FieldBackground,
+            disabledContainerColor = TopikColors.FieldBackground.copy(alpha = 0.6f),
+            focusedBorderColor = TopikColors.Accent,
+            unfocusedBorderColor = TopikColors.Outline,
+            disabledBorderColor = TopikColors.Outline.copy(alpha = 0.5f),
+            focusedLabelColor = TopikColors.Accent,
+            unfocusedLabelColor = TopikColors.TextSecondary,
+            disabledLabelColor = TopikColors.TextSecondary.copy(alpha = 0.7f),
+            disabledPlaceholderColor = TopikColors.TextSecondary.copy(alpha = 0.5f),
+            cursorColor = TopikColors.Accent,
+        ),
+    )
+}
+
+/** Строка статуса сохранения/ошибки под кнопкой. */
+@Composable
+fun SettingsMessageText(message: SettingsMessage?, modifier: Modifier = Modifier) {
+    if (message == null) return
+    val (text, color) = when (message) {
+        SettingsMessage.Saved -> "Настройки сохранены" to TopikColors.Success
+        is SettingsMessage.Info -> message.text to TopikColors.Success
+        is SettingsMessage.Error -> message.text to TopikColors.Error
+    }
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.bodyLarge,
+        color = color,
+    )
+}

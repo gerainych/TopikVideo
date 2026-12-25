@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Баннер для Leanback-лаунчера Android TV (320x180) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#0E0F13"
+        android:pathData="M0,0h320v180h-320z" />
+    <path
+        android:fillColor="#17191F"
+        android:pathData="M28,24h264a14,14 0 0,1 14,14v104a14,14 0 0,1 -14,14h-264a14,14 0 0,1 -14,-14v-104a14,14 0 0,1 14,-14z" />
+    <path
+        android:fillColor="#FF7A18"
+        android:pathData="M46,90a32,32 0 1,0 64,0a32,32 0 1,0 -64,0z" />
+    <path
+        android:fillColor="#0E0F13"
+        android:pathData="M71,74L71,106L97,90Z" />
+    <path
+        android:fillColor="#FF7A18"
+        android:pathData="M136,64h144v13h-144z" />
+    <path
+        android:fillColor="#3A3F4A"
+        android:pathData="M136,90h104v9h-104z" />
+    <path
+        android:fillColor="#7FD1C8"
+        android:pathData="M136,110h58v9h-58z" />
+    <path
+        android:fillColor="#3A3F4A"
+        android:pathData="M204,110h36v9h-36z" />
+    <path
+        android:fillColor="#23262E"
+        android:pathData="M136,128h80v6h-80z" />
+</vector>

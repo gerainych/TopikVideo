@@ -1,0 +1,55 @@
+package com.topikvideo.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.topikvideo.app.crash.CrashReporter
+import com.topikvideo.app.data.settings.InterfaceMode
+import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.ui.crash.CrashReportScreen
+import com.topikvideo.app.ui.navigation.AppNavigation
+import com.topikvideo.app.ui.theme.LocalInterfaceMode
+import com.topikvideo.app.ui.theme.TopikTheme
+
+/** Единственная Activity приложения (Android TV и смартфоны/планшеты). */
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            TopikTheme {
+                var report by remember { mutableStateOf(CrashReporter.read(this)) }
+                val text = report
+                if (text == null) {
+                    AppContent()
+                } else {
+                    CrashReportScreen(text) {
+                        CrashReporter.clear(this)
+                        report = try {
+                            AppGraph.init(applicationContext)
+                            null
+                        } catch (error: Throwable) {
+                            CrashReporter.save(this, error)
+                            CrashReporter.read(this)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppContent() {
+    val mode by produceState(InterfaceMode.PERFORMANCE) {
+        AppGraph.interfaceMode().collect { value = it }
+    }
+    CompositionLocalProvider(LocalInterfaceMode provides mode) { AppNavigation() }
+}

@@ -1,0 +1,172 @@
+package com.topikvideo.app.di
+
+import android.content.Context
+import android.util.Log
+import coil.Coil
+import com.topikvideo.app.data.history.HistoryDatabase
+import com.topikvideo.app.data.history.HistoryRepository
+import com.topikvideo.app.data.media.MediaRepository
+import com.topikvideo.app.data.playback.ExternalTorrServerClient
+import com.topikvideo.app.data.playback.PlaybackStarter
+import com.topikvideo.app.data.playback.StreamRegistry
+import com.topikvideo.app.data.playback.TorrentFileFetcher
+import com.topikvideo.app.data.settings.InterfaceMode
+import com.topikvideo.app.data.settings.SettingsRepository
+import com.topikvideo.app.data.tmdb.TmdbClient
+import com.topikvideo.app.data.tmdb.TmdbDataSource
+import com.topikvideo.app.data.tmdb.TmdbDiagnostics
+import com.topikvideo.app.data.torznab.BuiltinTorrentSearchClient
+import com.topikvideo.app.data.torznab.TorznabClient
+import com.topikvideo.app.data.trackers.TrackersRepository
+import com.topikvideo.app.stream.LocalStreamServer
+import com.topikvideo.app.torrent.TorrentEngineManager
+import com.topikvideo.app.torrent.TorrentEngineState
+import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * Ручная DI-точка сборки зависимостей приложения (без сторонних DI-фреймворков).
+ * Инициализируется один раз из [com.topikvideo.app.TopikVideoApp].
+ */
+object AppGraph {
+
+    private const val TAG = "AppGraph"
+    private val initLock = Any()
+
+    @Volatile
+    private var initialized = false
+
+    lateinit var appScope: CoroutineScope
+        private set
+    lateinit var appContext: Context
+        private set
+    lateinit var settingsRepository: SettingsRepository
+        private set
+    lateinit var trackersRepository: TrackersRepository
+        private set
+    lateinit var externalTorrServerClient: ExternalTorrServerClient
+        private set
+    lateinit var mediaRepository: MediaRepository
+        private set
+    lateinit var playbackStarter: PlaybackStarter
+        private set
+    lateinit var historyRepository: HistoryRepository
+        private set
+    lateinit var sessions: PlaybackSessions
+        private set
+    val streamRegistry = StreamRegistry()
+
+    /** Состояние движка доступно UI без создания самого движка. */
+    val engineState = MutableStateFlow(TorrentEngineState())
+
+    /** Создаётся только при первом обращении — в режиме TorrServer не используется вовсе. */
+    private val engine = lazy {
+        TorrentEngineManager(trackersRepository, engineState).apply { onStreamReady = sessions::registerStream }
+    }
+
+    fun init(context: Context) {
+        if (initialized) return
+        synchronized(initLock) {
+            if (initialized) return
+            val appContext = context.applicationContext
+            this.appContext = appContext
+            val downloadDir = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
+            val errorHandler = CoroutineExceptionHandler { _, error -> Log.e(TAG, "Ошибка фоновой задачи", error) }
+
+            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + errorHandler)
+            settingsRepository = SettingsRepository(appContext)
+            trackersRepository = TrackersRepository(appContext, NetworkModule.okHttpClient)
+            val currentSettings = suspend { settingsRepository.settings.first() }
+            externalTorrServerClient = ExternalTorrServerClient(
+                httpClient = NetworkModule.okHttpClient,
+                baseUrlProvider = { currentSettings().torrServerUrl },
+                json = NetworkModule.json,
+            )
+            sessions = PlaybackSessions(
+                scope = appScope,
+                engine = engine,
+                server = LocalStreamServer(),
+                streams = streamRegistry,
+                torrServer = externalTorrServerClient,
+                temporaryDirs = listOf(File(appContext.cacheDir, "torrents"), downloadDir),
+            )
+            Coil.setImageLoader(ImageLoaderFactory.create(appContext, InterfaceMode.PERFORMANCE))
+
+            // TMDB-запросы идут через общий OkHttpClient: авторизацию (Bearer) подставляет
+            // прокси-воркер, приложение не добавляет заголовок Authorization.
+            val tmdbClient = TmdbClient(
+                httpClient = NetworkModule.okHttpClient,
+                json = NetworkModule.json,
+                apiServer = { currentSettings().tmdbApiUrl },
+            )
+            mediaRepository = MediaRepository(
+                tmdb = TmdbDataSource(
+                    apiProvider = tmdbClient::api,
+                    apiKey = { currentSettings().tmdbApiKey },
+                    imageServer = { currentSettings().tmdbImageUrl },
+                ),
+                torznab = TorznabClient(NetworkModule.okHttpClient, currentSettings),
+                builtinSearch = BuiltinTorrentSearchClient(
+                    httpClient = NetworkModule.okHttpClient,
+                    json = NetworkModule.json,
+                    trackers = { trackersRepository.cachedOrDefaults() },
+                ),
+                settings = currentSettings,
+            )
+            playbackStarter = PlaybackStarter(
+                engine = engine,
+                fetcher = TorrentFileFetcher(NetworkModule.okHttpClient, appContext.cacheDir),
+                downloadDir = downloadDir,
+                external = externalTorrServerClient,
+            )
+            historyRepository = HistoryRepository(HistoryDatabase.create(appContext).historyDao())
+            initialized = true
+        }
+    }
+
+    /** Выбранный режим интерфейса; при ошибке чтения настроек — «Производительность». */
+    fun interfaceMode(): Flow<InterfaceMode> = settingsRepository.settings
+        .map { it.interfaceMode }
+        .distinctUntilChanged()
+        .catch { error ->
+            Log.e(TAG, "Не удалось прочитать режим интерфейса", error)
+            emit(InterfaceMode.PERFORMANCE)
+        }
+
+    /** Фоновые задачи старта. Торрент-движок и локальный сервер здесь не запускаются. */
+    fun startBackgroundServices() {
+        // Диагностический запрос к TMDB (эталонный movie/550) — результат попадёт на экран ошибки.
+        launchSafely("проверка сети") { TmdbDiagnostics.runStartupProbe(NetworkModule.okHttpClient) }
+        launchSafely("трекеры") { trackersRepository.refreshIfNeeded() }
+        launchSafely("загрузчик картинок") {
+            interfaceMode().collect { mode ->
+                val previous = Coil.imageLoader(appContext)
+                Coil.setImageLoader(ImageLoaderFactory.create(appContext, mode))
+                previous.memoryCache?.clear()
+            }
+        }
+    }
+
+    private fun launchSafely(name: String, block: suspend () -> Unit) {
+        appScope.launch {
+            try {
+                block()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(TAG, "Стартовая задача «$name» не выполнена", error)
+            }
+        }
+    }
+}

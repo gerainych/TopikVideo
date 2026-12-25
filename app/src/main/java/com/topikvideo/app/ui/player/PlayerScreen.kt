@@ -1,0 +1,269 @@
+package com.topikvideo.app.ui.player
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.PlayerView
+import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.ui.components.MessageView
+import com.topikvideo.app.ui.playback.ActivePlayback
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val SAVE_INTERVAL_MS = 10_000L
+private const val SEEK_STEP_MS = 10_000L
+
+private enum class TrackPanelKind { AUDIO, TEXT }
+
+/** Встроенный плеер на Media3 ExoPlayer: продолжение просмотра, D-Pad, дорожки MKV. */
+@Composable
+fun PlayerScreen(playback: ActivePlayback, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val selector = remember { DefaultTrackSelector(context) }
+    val player = remember(playback.url) {
+        ExoPlayer.Builder(context).setTrackSelector(selector).build().apply {
+            setMediaItem(MediaItem.fromUri(playback.url), playback.startPositionMs.coerceAtLeast(0L))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    val rootFocus = remember { FocusRequester() }
+    val playFocus = remember { FocusRequester() }
+    var controlsVisible by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf<TrackPanelKind?>(null) }
+    var tracksVersion by remember { mutableIntStateOf(0) }
+    var isPlaying by remember { mutableStateOf(true) }
+    var positionMs by remember { mutableLongStateOf(playback.startPositionMs) }
+    var durationMs by remember { mutableLongStateOf(0L) }
+    var failed by remember { mutableStateOf(false) }
+
+    fun saveProgress() {
+        val position = player.currentPosition
+        val duration = player.duration
+        if (position < 0 || duration <= 0) return
+        AppGraph.appScope.launch {
+            AppGraph.historyRepository.updateProgress(playback.historyKey, position, duration)
+        }
+    }
+
+    fun seekBy(deltaMs: Long) {
+        val duration = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
+    }
+
+    fun togglePlay() {
+        if (player.isPlaying) player.pause() else player.play()
+    }
+
+    fun exitPlayer() {
+        controlsVisible = false
+        panel = null
+        onBack()
+    }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                failed = true
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                tracksVersion++
+            }
+
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            saveProgress()
+            player.removeListener(listener)
+            player.release()
+            AppGraph.sessions.endPlayback(context)
+        }
+    }
+
+    LaunchedEffect(player) {
+        while (true) {
+            positionMs = player.currentPosition.coerceAtLeast(0L)
+            durationMs = player.duration.takeIf { it > 0 } ?: 0L
+            delay(500L)
+        }
+    }
+    LaunchedEffect(player) {
+        while (true) {
+            delay(SAVE_INTERVAL_MS)
+            saveProgress()
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        player.pause()
+        saveProgress()
+    }
+
+    LaunchedEffect(controlsVisible, panel) {
+        if (controlsVisible && panel == null) {
+            runCatching { playFocus.requestFocus() }
+        } else if (!controlsVisible) {
+            runCatching { rootFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
+
+    BackHandler {
+        when {
+            panel != null -> panel = null
+            controlsVisible -> controlsVisible = false
+            else -> exitPlayer()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .focusRequester(rootFocus)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (controlsVisible || panel != null || event.type != KeyEventType.KeyDown) {
+                    return@onPreviewKeyEvent false
+                }
+                when (event.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.MediaPlayPause -> {
+                        togglePlay()
+                        true
+                    }
+                    Key.DirectionLeft, Key.MediaRewind -> {
+                        seekBy(-SEEK_STEP_MS)
+                        true
+                    }
+                    Key.DirectionRight, Key.MediaFastForward -> {
+                        seekBy(SEEK_STEP_MS)
+                        true
+                    }
+                    Key.DirectionUp, Key.DirectionDown -> {
+                        controlsVisible = true
+                        true
+                    }
+                    else -> false
+                }
+            },
+    ) {
+        AndroidView(
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    useController = false
+                    keepScreenOn = true
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                }
+            },
+            update = { it.player = player },
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        if (controlsVisible && !failed) {
+            PlayerControls(
+                title = playback.title,
+                isPlaying = isPlaying,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                playFocus = playFocus,
+                onExit = ::exitPlayer,
+                onSeekBack = { seekBy(-SEEK_STEP_MS) },
+                onTogglePlay = ::togglePlay,
+                onSeekForward = { seekBy(SEEK_STEP_MS) },
+                onAudio = { panel = TrackPanelKind.AUDIO },
+                onSubtitles = { panel = TrackPanelKind.TEXT },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+
+        val currentPanel = panel
+        if (currentPanel != null) {
+            val audio = remember(tracksVersion, currentPanel) { PlayerTracks.audio(player) }
+            val text = remember(tracksVersion, currentPanel) { PlayerTracks.text(player) }
+            val rows = when (currentPanel) {
+                TrackPanelKind.AUDIO -> audio.map { TrackRow(it.label, it.selected) }
+                TrackPanelKind.TEXT -> buildList {
+                    val disabled = PlayerTracks.subtitlesDisabled(player) || text.none { it.selected }
+                    add(TrackRow("Выкл", disabled))
+                    text.forEach { add(TrackRow(it.label, it.selected)) }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x99000000)),
+                contentAlignment = Alignment.Center,
+            ) {
+                TrackPanel(
+                    title = if (currentPanel == TrackPanelKind.AUDIO) "Аудиодорожка" else "Субтитры",
+                    rows = rows,
+                    emptyText = if (currentPanel == TrackPanelKind.AUDIO) {
+                        "Аудиодорожки не найдены"
+                    } else {
+                        "Субтитры не найдены"
+                    },
+                    onPick = { index ->
+                        when (currentPanel) {
+                            TrackPanelKind.AUDIO -> PlayerTracks.select(
+                                player, selector, C.TRACK_TYPE_AUDIO, audio.getOrNull(index),
+                            )
+                            TrackPanelKind.TEXT -> PlayerTracks.select(
+                                player,
+                                selector,
+                                C.TRACK_TYPE_TEXT,
+                                if (index == 0) null else text.getOrNull(index - 1),
+                            )
+                        }
+                        tracksVersion++
+                        panel = null
+                    },
+                    onDismiss = { panel = null },
+                )
+            }
+        }
+
+        if (failed) {
+            MessageView(
+                text = "Не удалось воспроизвести видео. Попробуйте открыть его во Vimu Player.",
+                actionLabel = "Назад",
+                onAction = ::exitPlayer,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+    }
+}

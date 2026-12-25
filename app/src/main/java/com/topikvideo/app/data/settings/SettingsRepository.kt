@@ -1,0 +1,152 @@
+package com.topikvideo.app.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+
+/** Единое хранилище настроек приложения. */
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "topik_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
+/**
+ * Репозиторий настроек поверх DataStore Preferences.
+ *
+ * Хранит: TMDB API Key и серверы TMDB, режим и параметры поиска раздач,
+ * движок стриминга и плеер по умолчанию.
+ * Все изменения атомарны, поток [settings] обновляется автоматически.
+ */
+class SettingsRepository(context: Context) {
+
+    private val appContext = context.applicationContext
+
+    val settings: Flow<AppSettings> = appContext.settingsDataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { prefs -> prefs.toAppSettings() }
+
+    suspend fun updateTmdbApiKey(value: String) {
+        val normalized = AppSettings.sanitizeTmdbApiKey(value)
+        edit { prefs -> prefs[Keys.TMDB_API_KEY] = normalized }
+    }
+
+    suspend fun updateTmdbApiUrl(value: String) {
+        val normalized = value.trim().ifBlank { AppSettings.DEFAULT_TMDB_API_URL }
+        edit { prefs -> prefs[Keys.TMDB_API_URL] = normalized }
+    }
+
+    suspend fun updateTmdbImageUrl(value: String) {
+        val normalized = value.trim().ifBlank { AppSettings.DEFAULT_TMDB_IMAGE_URL }
+        edit { prefs -> prefs[Keys.TMDB_IMAGE_URL] = normalized }
+    }
+
+    suspend fun updateTorznabUrl(value: String) {
+        val normalized = value.trim()
+        edit { prefs -> prefs[Keys.TORZNAB_URL] = normalized }
+    }
+
+    suspend fun updateTorznabApiKey(value: String) {
+        val normalized = value.trim()
+        edit { prefs -> prefs[Keys.TORZNAB_API_KEY] = normalized }
+    }
+
+    suspend fun setPreferredPlayer(player: PlayerType) {
+        edit { prefs -> prefs[Keys.PREFERRED_PLAYER] = player.name }
+    }
+
+    suspend fun setTorrentEngine(engine: TorrentEngineType) {
+        edit { prefs -> prefs[Keys.TORRENT_ENGINE] = engine.name }
+    }
+
+    suspend fun updateTorrServerUrl(value: String) {
+        edit { prefs -> prefs[Keys.TORRSERVER_URL] = value.trim() }
+    }
+
+    suspend fun setInterfaceMode(mode: InterfaceMode) {
+        edit { prefs -> prefs[Keys.INTERFACE_MODE] = mode.name }
+    }
+
+    suspend fun setTorrentSearchMode(mode: TorrentSearchMode) {
+        edit { prefs -> prefs[Keys.TORRENT_SEARCH_MODE] = mode.name }
+    }
+
+    /** Сохраняет все текстовые поля одним атомарным изменением. */
+    suspend fun updateTextSettings(
+        tmdbApiKey: String,
+        tmdbApiUrl: String,
+        tmdbImageUrl: String,
+        torznabUrl: String,
+        torznabApiKey: String,
+        torrServerUrl: String,
+    ) {
+        edit { prefs ->
+            prefs[Keys.TMDB_API_KEY] = AppSettings.sanitizeTmdbApiKey(tmdbApiKey)
+            prefs[Keys.TMDB_API_URL] = tmdbApiUrl.trim().ifBlank { AppSettings.DEFAULT_TMDB_API_URL }
+            prefs[Keys.TMDB_IMAGE_URL] = tmdbImageUrl.trim().ifBlank { AppSettings.DEFAULT_TMDB_IMAGE_URL }
+            prefs[Keys.TORZNAB_URL] = torznabUrl.trim()
+            prefs[Keys.TORZNAB_API_KEY] = torznabApiKey.trim()
+            prefs[Keys.TORRSERVER_URL] = torrServerUrl.trim()
+        }
+    }
+
+    private suspend fun edit(block: (MutablePreferences) -> Unit) {
+        appContext.settingsDataStore.edit { prefs -> block(prefs) }
+    }
+
+    private fun Preferences.toAppSettings(): AppSettings = AppSettings(
+        // Пустой или ещё не сохранённый ключ заменяется встроенным ключом по умолчанию.
+        tmdbApiKey = AppSettings.sanitizeTmdbApiKey(this[Keys.TMDB_API_KEY].orEmpty())
+            .takeIf { it.isNotBlank() }
+            ?: AppSettings.DEFAULT_TMDB_API_KEY,
+        tmdbApiUrl = this[Keys.TMDB_API_URL]
+            ?.takeIf { it.isNotBlank() }
+            ?: AppSettings.DEFAULT_TMDB_API_URL,
+        tmdbImageUrl = this[Keys.TMDB_IMAGE_URL]
+            ?.takeIf { it.isNotBlank() }
+            ?: AppSettings.DEFAULT_TMDB_IMAGE_URL,
+        torznabUrl = this[Keys.TORZNAB_URL].orEmpty(),
+        torznabApiKey = this[Keys.TORZNAB_API_KEY].orEmpty(),
+        preferredPlayer = parsePlayer(this[Keys.PREFERRED_PLAYER]),
+        torrentEngine = parseEngine(this[Keys.TORRENT_ENGINE]),
+        torrServerUrl = this[Keys.TORRSERVER_URL]
+            ?.takeIf { it.isNotBlank() }
+            ?: AppSettings.DEFAULT_TORRSERVER_URL,
+        torrentSearchMode = parseSearchMode(this[Keys.TORRENT_SEARCH_MODE]),
+        interfaceMode = InterfaceMode.entries.firstOrNull { it.name == this[Keys.INTERFACE_MODE] }
+            ?: InterfaceMode.PERFORMANCE,
+    )
+
+    private fun parsePlayer(raw: String?): PlayerType =
+        PlayerType.entries.firstOrNull { it.name == raw } ?: PlayerType.EXOPLAYER
+
+    private fun parseEngine(raw: String?): TorrentEngineType =
+        TorrentEngineType.entries.firstOrNull { it.name == raw } ?: TorrentEngineType.EXTERNAL
+
+    private fun parseSearchMode(raw: String?): TorrentSearchMode =
+        TorrentSearchMode.entries.firstOrNull { it.name == raw } ?: TorrentSearchMode.BUILTIN
+
+    private object Keys {
+        val TMDB_API_KEY = stringPreferencesKey("tmdb_api_key")
+        val TMDB_API_URL = stringPreferencesKey("tmdb_api_url")
+        val TMDB_IMAGE_URL = stringPreferencesKey("tmdb_image_url")
+        val TORZNAB_URL = stringPreferencesKey("torznab_url")
+        val TORZNAB_API_KEY = stringPreferencesKey("torznab_api_key")
+        val PREFERRED_PLAYER = stringPreferencesKey("preferred_player")
+        val TORRENT_ENGINE = stringPreferencesKey("torrent_engine")
+        val TORRSERVER_URL = stringPreferencesKey("torrserver_url")
+        val TORRENT_SEARCH_MODE = stringPreferencesKey("torrent_search_mode")
+        val INTERFACE_MODE = stringPreferencesKey("interface_mode")
+    }
+}

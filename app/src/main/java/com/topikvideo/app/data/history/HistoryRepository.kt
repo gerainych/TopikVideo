@@ -1,0 +1,66 @@
+package com.topikvideo.app.data.history
+
+import android.util.Log
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+
+/** История просмотров и поиска. */
+class HistoryRepository(private val dao: HistoryDao) {
+
+    val watchHistory: Flow<List<WatchHistoryEntity>> = dao.watchHistory().orDefault(emptyList())
+
+    val searchHistory: Flow<List<String>> = dao.searchHistory().orDefault(emptyList())
+
+    fun observeWatch(key: String): Flow<WatchHistoryEntity?> = dao.observeWatch(key).orDefault(null)
+
+    /**
+     * Отмечает запуск просмотра. Позиция сохраняется, только если открыта та же серия.
+     * @return сохранённая запись с позицией для продолжения.
+     */
+    suspend fun markStarted(entry: WatchHistoryEntity): WatchHistoryEntity = guarded(entry) {
+        val previous = dao.findWatch(entry.key)
+            ?.takeIf { it.season == entry.season && it.episode == entry.episode }
+        val saved = entry.copy(
+            positionMs = previous?.resumePositionMs ?: 0L,
+            durationMs = previous?.durationMs ?: 0L,
+            updatedAt = System.currentTimeMillis(),
+        )
+        dao.upsertWatch(saved)
+        saved
+    }
+
+    suspend fun updateProgress(key: String, positionMs: Long, durationMs: Long) {
+        if (positionMs < 0 || durationMs <= 0) return
+        guarded(Unit) { dao.updateProgress(key, positionMs, durationMs, System.currentTimeMillis()) }
+    }
+
+    suspend fun removeWatch(key: String) = guarded(Unit) { dao.deleteWatch(key) }
+
+    suspend fun addSearch(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return
+        guarded(Unit) { dao.upsertSearch(SearchHistoryEntity(trimmed, System.currentTimeMillis())) }
+    }
+
+    suspend fun clearSearch() = guarded(Unit) { dao.clearSearch() }
+
+    /** Сбой базы не должен ронять приложение: история — не критичные данные. */
+    private suspend fun <T> guarded(fallback: T, block: suspend () -> T): T = try {
+        block()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Log.e(TAG, "Ошибка базы истории", error)
+        fallback
+    }
+
+    private fun <T> Flow<T>.orDefault(fallback: T): Flow<T> = catch { error ->
+        Log.e(TAG, "Ошибка чтения истории", error)
+        emit(fallback)
+    }
+
+    private companion object {
+        const val TAG = "HistoryRepository"
+    }
+}

@@ -1,0 +1,143 @@
+package com.topikvideo.app.ui.playback
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.topikvideo.app.data.magnet.MagnetLink
+import com.topikvideo.app.data.settings.PlayerType
+import com.topikvideo.app.data.settings.TorrentEngineType
+import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.domain.model.PlaybackSource
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+sealed interface PlaybackState {
+    data object Idle : PlaybackState
+    data object Preparing : PlaybackState
+    data class Ready(val playback: ActivePlayback) : PlaybackState
+    data class Failed(val message: String) : PlaybackState
+}
+
+/** Общая для всех экранов подготовка потока: торрент → локальный URL → запись в истории. */
+class PlaybackViewModel : ViewModel() {
+
+    private val _state = MutableStateFlow<PlaybackState>(PlaybackState.Idle)
+    val state: StateFlow<PlaybackState> = _state.asStateFlow()
+
+    /** Последний запущенный поток для встроенного и внешнего плееров. */
+    var active: ActivePlayback? = null
+        private set
+
+    private var job: Job? = null
+    private var infoHash: String? = null
+    private var externalHash: String? = null
+
+    fun playMagnet(input: String, title: String? = null) {
+        val magnet = MagnetLink.parse(input)
+        if (magnet == null) {
+            _state.value = PlaybackState.Failed("Некорректная magnet-ссылка")
+            return
+        }
+        play(PlayRequest(PlaybackSource.Magnet(magnet.uri), title = title ?: magnet.displayName))
+    }
+
+    fun play(request: PlayRequest) {
+        job?.cancel()
+        _state.value = PlaybackState.Preparing
+        job = viewModelScope.launch {
+            runCatching { prepare(request) }
+                .onSuccess { playback ->
+                    active = playback
+                    _state.value = PlaybackState.Ready(playback)
+                }
+                .onFailure { error ->
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    release()
+                    _state.value = PlaybackState.Failed(error.message ?: "Не удалось открыть видео")
+                }
+        }
+    }
+
+    private suspend fun prepare(request: PlayRequest): ActivePlayback {
+        val mode = AppGraph.settingsRepository.settings.first().torrentEngine
+        return if (mode == TorrentEngineType.EXTERNAL) {
+            prepareExternal(request)
+        } else {
+            prepareInternal(request)
+        }
+    }
+
+    /** Внешний TorrServer: добавляем раздачу и получаем готовую прямую ссылку. */
+    private suspend fun prepareExternal(request: PlayRequest): ActivePlayback {
+        val title = request.media?.title ?: request.title
+        val stream = AppGraph.playbackStarter.startExternal(request.source, request.episode, title).getOrThrow()
+        if (externalHash != null && externalHash != stream.hash) release()
+        externalHash = stream.hash
+        AppGraph.sessions.trackExternalStream(stream.hash)
+
+        val entry = AppGraph.historyRepository.markStarted(request.historyEntry(stream.hash, stream.fileName))
+        val player = request.player ?: AppGraph.settingsRepository.settings.first().preferredPlayer
+        val startPosition = request.startPositionMs ?: entry.positionMs
+        return ActivePlayback(stream.url, entry.title, entry.key, startPosition, player)
+    }
+
+    /** Встроенный libtorrent4j: ждём появления потока в локальном HTTP-сервере. */
+    private suspend fun prepareInternal(request: PlayRequest): ActivePlayback = coroutineScope {
+        val engine = AppGraph.sessions.ensureInternalStreaming()
+        val rejected = MutableStateFlow(emptySet<String>())
+        val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+            engine.rejected.collect { hash -> rejected.update { it + hash } }
+        }
+        val hash = AppGraph.playbackStarter.start(request.source, request.episode).getOrThrow()
+        // Предыдущая раздача не должна отнимать скорость у новой; ту же самую не перезапускаем.
+        if (infoHash != hash) release()
+        infoHash = hash
+        val ready = withTimeoutOrNull(PREPARE_TIMEOUT_MS) {
+            combine(AppGraph.streamRegistry.streams, rejected) { streams, bad ->
+                check(hash !in bad) { "В этой раздаче нет видео. Выберите другой вариант." }
+                streams[hash]
+            }.first { it != null }
+        } ?: error("Не удалось начать загрузку. Выберите другой вариант.")
+        watcher.cancel()
+
+        val entry = AppGraph.historyRepository.markStarted(request.historyEntry(hash, ready.fileName))
+        val player = request.player ?: AppGraph.settingsRepository.settings.first().preferredPlayer
+        val startPosition = request.startPositionMs ?: entry.positionMs
+        ActivePlayback(ready.url, entry.title, entry.key, startPosition, player, internalEngine = true)
+    }
+
+    /** Ready обработан (плеер открыт) или сообщение об ошибке закрыто. */
+    fun consume() {
+        _state.value = PlaybackState.Idle
+    }
+
+    fun cancel() {
+        job?.cancel()
+        release()
+        consume()
+    }
+
+    fun onExternalResult(positionMs: Long, durationMs: Long) {
+        val key = active?.takeIf { it.player == PlayerType.VIMU }?.historyKey ?: return
+        AppGraph.appScope.launch { AppGraph.historyRepository.updateProgress(key, positionMs, durationMs) }
+    }
+
+    private fun release() {
+        infoHash?.let(AppGraph.sessions::releaseStream)
+        infoHash = null
+        externalHash?.let(AppGraph.sessions::releaseExternalStream)
+        externalHash = null
+    }
+
+    private companion object {
+        const val PREPARE_TIMEOUT_MS = 90_000L
+    }
+}
