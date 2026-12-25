@@ -85,8 +85,18 @@ class PlaybackViewModel : ViewModel() {
 
         val entry = AppGraph.historyRepository.markStarted(request.historyEntry(stream.hash, stream.fileName))
         val player = request.player ?: AppGraph.settingsRepository.settings.first().preferredPlayer
-        val startPosition = request.startPositionMs ?: entry.positionMs
-        return ActivePlayback(stream.url, entry.title, entry.key, startPosition, player)
+        val saved = resumePosition(request, entry.positionMs)
+        val startPosition = request.startPositionMs ?: saved
+        return ActivePlayback(
+            url = stream.url,
+            title = entry.title,
+            historyKey = entry.key,
+            startPositionMs = startPosition,
+            player = player,
+            tmdbId = request.media?.id,
+            season = request.episode?.season ?: 0,
+            episode = request.episode?.episode ?: 0,
+        )
     }
 
     /** Встроенный libtorrent4j: ждём появления потока в локальном HTTP-сервере. */
@@ -110,8 +120,30 @@ class PlaybackViewModel : ViewModel() {
 
         val entry = AppGraph.historyRepository.markStarted(request.historyEntry(hash, ready.fileName))
         val player = request.player ?: AppGraph.settingsRepository.settings.first().preferredPlayer
-        val startPosition = request.startPositionMs ?: entry.positionMs
-        ActivePlayback(ready.url, entry.title, entry.key, startPosition, player, internalEngine = true)
+        val saved = resumePosition(request, entry.positionMs)
+        val startPosition = request.startPositionMs ?: saved
+        ActivePlayback(
+            url = ready.url,
+            title = entry.title,
+            historyKey = entry.key,
+            startPositionMs = startPosition,
+            player = player,
+            internalEngine = true,
+            tmdbId = request.media?.id,
+            season = request.episode?.season ?: 0,
+            episode = request.episode?.episode ?: 0,
+        )
+    }
+
+    /** Позиция для продолжения: по tmdbId из Room, иначе — из истории (magnet). */
+    private suspend fun resumePosition(request: PlayRequest, fallback: Long): Long {
+        val tmdbId = request.media?.id ?: return fallback
+        val stored = AppGraph.historyRepository.resumePosition(
+            tmdbId = tmdbId,
+            season = request.episode?.season ?: 0,
+            episode = request.episode?.episode ?: 0,
+        )
+        return if (stored > 0) stored else fallback
     }
 
     /** Ready обработан (плеер открыт) или сообщение об ошибке закрыто. */
@@ -126,8 +158,19 @@ class PlaybackViewModel : ViewModel() {
     }
 
     fun onExternalResult(positionMs: Long, durationMs: Long) {
-        val key = active?.takeIf { it.player == PlayerType.VIMU }?.historyKey ?: return
-        AppGraph.appScope.launch { AppGraph.historyRepository.updateProgress(key, positionMs, durationMs) }
+        val current = active?.takeIf { it.player == PlayerType.VIMU } ?: return
+        AppGraph.appScope.launch {
+            AppGraph.historyRepository.updateProgress(current.historyKey, positionMs, durationMs)
+            current.tmdbId?.let { tmdbId ->
+                AppGraph.historyRepository.saveWatchProgress(
+                    tmdbId = tmdbId,
+                    season = current.season,
+                    episode = current.episode,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                )
+            }
+        }
     }
 
     private fun release() {

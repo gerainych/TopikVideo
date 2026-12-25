@@ -74,6 +74,15 @@ fun PlayerScreen(playback: ActivePlayback, onBack: () -> Unit) {
         if (position < 0 || duration <= 0) return
         AppGraph.appScope.launch {
             AppGraph.historyRepository.updateProgress(playback.historyKey, position, duration)
+            playback.tmdbId?.let { tmdbId ->
+                AppGraph.historyRepository.saveWatchProgress(
+                    tmdbId = tmdbId,
+                    season = playback.season,
+                    episode = playback.episode,
+                    positionMs = position,
+                    durationMs = duration,
+                )
+            }
         }
     }
 

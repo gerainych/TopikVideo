@@ -76,8 +76,13 @@ object TmdbMapper {
     private fun firstText(vararg values: String?): String =
         values.firstOrNull { !it.isNullOrBlank() }.orEmpty()
 
-    private fun image(imageBase: String, path: String?, size: String): String? =
-        path?.takeIf { it.isNotBlank() }?.let { "$imageBase$size$it" }
+    private fun image(imageBase: String, path: String?, size: String): String? {
+        val cleanPath = path?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        // Гарантируем ровно один слэш между базой, размером и путём (без «//»).
+        val base = imageBase.trimEnd('/')
+        val suffix = if (cleanPath.startsWith("/")) cleanPath else "/$cleanPath"
+        return "$base/$size$suffix"
+    }
 
     private fun year(date: String?): Int? = date?.take(4)?.toIntOrNull()
 

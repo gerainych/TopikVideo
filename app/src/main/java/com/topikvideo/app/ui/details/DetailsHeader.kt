@@ -12,6 +12,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -26,20 +30,26 @@ import com.topikvideo.app.ui.components.formatRating
 import com.topikvideo.app.ui.components.rememberTmdbImage
 import com.topikvideo.app.ui.theme.TopikColors
 
-/** Фоновый арт с затемнением под текстом. */
+/** Фоновый арт с затемнением под текстом. При отсутствии/ошибке фона берётся постер. */
 @Composable
-fun Backdrop(url: String?) {
-    Box(Modifier.fillMaxSize()) {
+fun Backdrop(backdropUrl: String?, posterUrl: String?) {
+    var failed by remember(backdropUrl) { mutableStateOf(false) }
+    val source = if (!failed && !backdropUrl.isNullOrBlank()) backdropUrl else posterUrl
+    Box(Modifier.fillMaxSize().background(TopikColors.Background)) {
         AsyncImage(
-            model = rememberTmdbImage(url, backdrop = true),
+            model = rememberTmdbImage(source, backdrop = true),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
+            onError = { failed = true },
         )
+        // Плавный тёмный градиент: сверху светлее, к низу темнее — текст и кнопки читаемы.
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(TopikColors.Background.copy(alpha = 0.65f), TopikColors.Background.copy(alpha = 0.95f)),
+                    0f to TopikColors.Background.copy(alpha = 0.45f),
+                    0.55f to TopikColors.Background.copy(alpha = 0.82f),
+                    1f to TopikColors.Background.copy(alpha = 0.97f),
                 ),
             ),
         )

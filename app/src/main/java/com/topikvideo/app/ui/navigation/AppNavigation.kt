@@ -78,9 +78,22 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
         // Сервис нужен только встроенному движку. Запускаем, пока приложение на переднем
         // плане: он должен успеть вызвать startForeground() до ухода в фон (запуск Vimu).
         if (ready.playback.internalEngine) TorrentForegroundService.start(context)
-        val useVimu = ready.playback.player == PlayerType.VIMU && VimuContract.isInstalled(context)
-        if (useVimu && runCatching { vimu.launch(ready.playback) }.isSuccess) {
-            return@LaunchedEffect
+        // Внешний плеер: заранее проверяем, что интент реально резолвится,
+        // и сообщаем пользователю, если открыть его не удалось.
+        if (ready.playback.player == PlayerType.VIMU) {
+            val launchable = VimuContract.buildLaunchIntent(context, ready.playback) != null
+            if (launchable && runCatching { vimu.launch(ready.playback) }.isSuccess) {
+                return@LaunchedEffect
+            }
+            Toast.makeText(
+                context,
+                if (VimuContract.isInstalled(context)) {
+                    "Vimu не смог открыть этот поток — запускаем встроенный плеер"
+                } else {
+                    "Vimu не установлен — запускаем встроенный плеер"
+                },
+                Toast.LENGTH_LONG,
+            ).show()
         }
         // Vimu не установлен или не открылся — показываем встроенный плеер.
         nav.navigate(Routes.PLAYER)

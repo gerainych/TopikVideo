@@ -11,6 +11,7 @@ import com.topikvideo.app.data.playback.PlaybackStarter
 import com.topikvideo.app.data.playback.StreamRegistry
 import com.topikvideo.app.data.playback.TorrentFileFetcher
 import com.topikvideo.app.data.settings.InterfaceMode
+import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.SettingsRepository
 import com.topikvideo.app.data.tmdb.TmdbClient
 import com.topikvideo.app.data.tmdb.TmdbDataSource
@@ -142,6 +143,15 @@ object AppGraph {
         .catch { error ->
             Log.e(TAG, "Не удалось прочитать режим интерфейса", error)
             emit(InterfaceMode.PERFORMANCE)
+        }
+
+    /** Масштаб интерфейса в процентах; при ошибке чтения настроек — 100%. */
+    fun uiScalePercent(): Flow<Int> = settingsRepository.settings
+        .map { it.uiScalePercent }
+        .distinctUntilChanged()
+        .catch { error ->
+            Log.e(TAG, "Не удалось прочитать масштаб интерфейса", error)
+            emit(AppSettings.DEFAULT_UI_SCALE)
         }
 
     /** Фоновые задачи старта. Торрент-движок и локальный сервер здесь не запускаются. */

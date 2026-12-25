@@ -37,4 +37,10 @@ interface HistoryDao {
 
     @Query("DELETE FROM search_history")
     suspend fun clearSearch()
+
+    @Query("SELECT * FROM watch_progress WHERE tmdbId = :tmdbId AND season = :season AND episode = :episode")
+    suspend fun findProgress(tmdbId: Int, season: Int, episode: Int): WatchProgressEntity?
+
+    @Upsert
+    suspend fun upsertProgress(entry: WatchProgressEntity)
 }

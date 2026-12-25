@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
@@ -82,6 +83,11 @@ class SettingsRepository(context: Context) {
         edit { prefs -> prefs[Keys.TORRENT_SEARCH_MODE] = mode.name }
     }
 
+    /** Масштаб интерфейса в процентах; применяется мгновенно. */
+    suspend fun setUiScale(percent: Int) {
+        edit { prefs -> prefs[Keys.UI_SCALE_PERCENT] = AppSettings.sanitizeUiScale(percent) }
+    }
+
     /** Сохраняет все текстовые поля одним атомарным изменением. */
     suspend fun updateTextSettings(
         tmdbApiKey: String,
@@ -122,6 +128,9 @@ class SettingsRepository(context: Context) {
         torrentSearchMode = parseSearchMode(this[Keys.TORRENT_SEARCH_MODE]),
         interfaceMode = InterfaceMode.entries.firstOrNull { it.name == this[Keys.INTERFACE_MODE] }
             ?: InterfaceMode.PERFORMANCE,
+        uiScalePercent = AppSettings.sanitizeUiScale(
+            this[Keys.UI_SCALE_PERCENT] ?: AppSettings.DEFAULT_UI_SCALE,
+        ),
     )
 
     private fun parsePlayer(raw: String?): PlayerType =
@@ -158,5 +167,6 @@ class SettingsRepository(context: Context) {
         val TORRSERVER_URL = stringPreferencesKey("torrserver_url")
         val TORRENT_SEARCH_MODE = stringPreferencesKey("torrent_search_mode")
         val INTERFACE_MODE = stringPreferencesKey("interface_mode")
+        val UI_SCALE_PERCENT = intPreferencesKey("ui_scale_percent")
     }
 }

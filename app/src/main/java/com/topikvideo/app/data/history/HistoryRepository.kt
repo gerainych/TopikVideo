@@ -35,6 +35,27 @@ class HistoryRepository(private val dao: HistoryDao) {
         guarded(Unit) { dao.updateProgress(key, positionMs, durationMs, System.currentTimeMillis()) }
     }
 
+    /** Сохранённая позиция для контента TMDB (фильм: season/episode = 0). */
+    suspend fun resumePosition(tmdbId: Int, season: Int, episode: Int): Long =
+        guarded(0L) { dao.findProgress(tmdbId, season, episode)?.resumePositionMs ?: 0L }
+
+    /** Позиция просмотра по tmdbId — не зависит от выбранной раздачи. */
+    suspend fun saveWatchProgress(tmdbId: Int, season: Int, episode: Int, positionMs: Long, durationMs: Long) {
+        if (positionMs < 0) return
+        guarded(Unit) {
+            dao.upsertProgress(
+                WatchProgressEntity(
+                    tmdbId = tmdbId,
+                    season = season,
+                    episode = episode,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
+
     suspend fun removeWatch(key: String) = guarded(Unit) { dao.deleteWatch(key) }
 
     suspend fun addSearch(query: String) {

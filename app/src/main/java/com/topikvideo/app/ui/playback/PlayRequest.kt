@@ -47,4 +47,9 @@ data class ActivePlayback(
     val player: PlayerType,
     /** Поток отдаёт встроенный движок, и на время просмотра нужен foreground-сервис. */
     val internalEngine: Boolean = false,
+    /** Идентификатор TMDB для сохранения позиции, не зависящей от раздачи. */
+    val tmdbId: Int? = null,
+    /** Сезон/серия для сериалов; для фильмов 0. */
+    val season: Int = 0,
+    val episode: Int = 0,
 )

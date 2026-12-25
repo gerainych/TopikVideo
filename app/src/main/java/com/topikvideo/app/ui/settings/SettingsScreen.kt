@@ -69,6 +69,8 @@ fun SettingsScreen(
                 // В самом верху — два главных переключателя.
                 InterfaceModeSection(state.interfaceMode, viewModel::selectInterfaceMode)
                 Spacer(Modifier.height(20.dp))
+                ScaleSection(state.uiScalePercent, viewModel::selectUiScale)
+                Spacer(Modifier.height(20.dp))
                 EngineSection(state, viewModel)
 
                 Spacer(Modifier.height(20.dp))

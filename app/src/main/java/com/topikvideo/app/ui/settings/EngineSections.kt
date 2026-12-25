@@ -15,6 +15,7 @@ import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.ui.components.TvButton
+import com.topikvideo.app.ui.components.TvChip
 
 /** Переключатель «Торрент-движок» и адрес TorrServer. */
 @Composable
@@ -91,6 +92,26 @@ fun InterfaceModeSection(selected: InterfaceMode, onSelect: (InterfaceMode) -> U
                 onClick = { onSelect(InterfaceMode.QUALITY) },
                 modifier = Modifier.weight(1f),
             )
+        }
+    }
+}
+
+/** Масштаб интерфейса; применяется мгновенно через LocalDensity. */
+@Composable
+fun ScaleSection(selected: Int, onSelect: (Int) -> Unit) {
+    SettingsSection(
+        title = "Масштаб интерфейса",
+        subtitle = "Увеличьте элементы, если сидите далеко от экрана, или уменьшите, чтобы влезало больше.",
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppSettings.UI_SCALE_OPTIONS.forEach { percent ->
+                TvChip(
+                    text = "$percent%",
+                    selected = selected == percent,
+                    onClick = { onSelect(percent) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

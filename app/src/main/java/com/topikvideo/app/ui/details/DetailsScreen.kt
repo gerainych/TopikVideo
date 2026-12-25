@@ -46,7 +46,7 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
     }
 
     Box(Modifier.fillMaxSize()) {
-        Backdrop(details.summary.backdropUrl)
+        Backdrop(details.summary.backdropUrl, details.summary.posterUrl)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -150,7 +150,7 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit) {
 }
 
 /** Порог, после которого показываем выбор «продолжить / смотреть сначала». */
-private const val RESUME_CHOICE_THRESHOLD_MS = 60_000L
+private const val RESUME_CHOICE_THRESHOLD_MS = 30_000L
 
 /** Сообщение об отсутствии вариантов; при проблемах источников добавляет диагностику. */
 private fun emptyReleasesMessage(notice: String?): String =

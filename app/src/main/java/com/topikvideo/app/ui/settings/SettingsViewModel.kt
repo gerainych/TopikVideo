@@ -45,6 +45,7 @@ data class SettingsUiState(
     val torrentSearchMode: TorrentSearchMode = TorrentSearchMode.BUILTIN,
     val torrServerUrl: String = AppSettings.DEFAULT_TORRSERVER_URL,
     val interfaceMode: InterfaceMode = InterfaceMode.PERFORMANCE,
+    val uiScalePercent: Int = AppSettings.DEFAULT_UI_SCALE,
     val isCheckingServer: Boolean = false,
     val loaded: Boolean = false,
     val isSaving: Boolean = false,
@@ -89,6 +90,7 @@ class SettingsViewModel(
                     torrentSearchMode = settings.torrentSearchMode,
                     torrServerUrl = settings.torrServerUrl,
                     interfaceMode = settings.interfaceMode,
+                    uiScalePercent = settings.uiScalePercent,
                     loaded = true,
                 )
             }
@@ -166,6 +168,20 @@ class SettingsViewModel(
                 .onFailure { error ->
                     _uiState.update {
                         it.copy(message = SettingsMessage.Error(error.message ?: "Не удалось сохранить режим интерфейса"))
+                    }
+                }
+        }
+    }
+
+    /** Масштаб интерфейса применяется сразу (без перезапуска). */
+    fun selectUiScale(percent: Int) {
+        val value = AppSettings.sanitizeUiScale(percent)
+        _uiState.update { it.copy(uiScalePercent = value, message = null) }
+        viewModelScope.launch {
+            runCatching { settingsRepository.setUiScale(value) }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(message = SettingsMessage.Error(error.message ?: "Не удалось сохранить масштаб интерфейса"))
                     }
                 }
         }

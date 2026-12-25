@@ -6,8 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [WatchHistoryEntity::class, SearchHistoryEntity::class],
-    version = 1,
+    entities = [WatchHistoryEntity::class, SearchHistoryEntity::class, WatchProgressEntity::class],
+    version = 2,
     exportSchema = false,
 )
 abstract class HistoryDatabase : RoomDatabase() {

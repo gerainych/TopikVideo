@@ -24,6 +24,7 @@
     <queries>
         <package android:name="app.vimu.media" />
         <package android:name="net.gtvbox.vimuhd" />
+        <package android:name="net.gtvbox.videoplayer" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="video/*" />

@@ -49,6 +49,8 @@ data class AppSettings(
     val torrServerUrl: String = DEFAULT_TORRSERVER_URL,
     val torrentSearchMode: TorrentSearchMode = TorrentSearchMode.BUILTIN,
     val interfaceMode: InterfaceMode = InterfaceMode.PERFORMANCE,
+    /** Масштаб интерфейса в процентах (100 — как есть). */
+    val uiScalePercent: Int = DEFAULT_UI_SCALE,
 ) {
     val isTmdbConfigured: Boolean get() = tmdbApiKey.isNotBlank()
 
@@ -64,6 +66,15 @@ data class AppSettings(
 
     companion object {
         const val DEFAULT_TORRSERVER_URL = "http://127.0.0.1:8091"
+
+        /** Доступные ступени масштаба интерфейса (в процентах). */
+        val UI_SCALE_OPTIONS = listOf(80, 90, 100, 110, 125)
+
+        const val DEFAULT_UI_SCALE = 100
+
+        /** Ближайшее допустимое значение масштаба (защита от мусора в хранилище). */
+        fun sanitizeUiScale(percent: Int): Int =
+            UI_SCALE_OPTIONS.minByOrNull { kotlin.math.abs(it - percent) } ?: DEFAULT_UI_SCALE
 
         /** Встроенный ключ TMDB, чтобы каталог и новинки работали сразу после установки. */
         val DEFAULT_TMDB_API_KEY: String = sanitizeTmdbApiKey(BuildConfig.TMDB_API_KEY)

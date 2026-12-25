@@ -43,3 +43,25 @@ data class SearchHistoryEntity(
     @PrimaryKey val query: String,
     val updatedAt: Long,
 )
+
+/**
+ * Позиция просмотра, привязанная к идентификатору контента TMDB, а не к раздаче.
+ * Благодаря этому переключение качества/озвучки не сбрасывает продолжение.
+ * Для фильмов season = 0 и episode = 0.
+ */
+@Entity(tableName = "watch_progress", primaryKeys = ["tmdbId", "season", "episode"])
+data class WatchProgressEntity(
+    val tmdbId: Int,
+    val season: Int,
+    val episode: Int,
+    val positionMs: Long,
+    val durationMs: Long,
+    val updatedAt: Long,
+) {
+    /** Позиция, с которой продолжать; досмотренное начинается сначала. */
+    val resumePositionMs: Long
+        get() {
+            val progress = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
+            return if (progress >= WatchHistoryEntity.FINISHED_PROGRESS) 0L else positionMs
+        }
+}

@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.topikvideo.app.crash.CrashReporter
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.di.AppGraph
@@ -51,5 +53,18 @@ private fun AppContent() {
     val mode by produceState(InterfaceMode.PERFORMANCE) {
         AppGraph.interfaceMode().collect { value = it }
     }
-    CompositionLocalProvider(LocalInterfaceMode provides mode) { AppNavigation() }
+    val scale by produceState(1f) {
+        AppGraph.uiScalePercent().collect { value = it / 100f }
+    }
+    // Масштаб применяется через density в корне темы — мгновенно, без перезапуска.
+    val base = LocalDensity.current
+    val density = remember(base, scale) {
+        Density(density = base.density * scale, fontScale = base.fontScale * scale)
+    }
+    CompositionLocalProvider(
+        LocalInterfaceMode provides mode,
+        LocalDensity provides density,
+    ) {
+        AppNavigation()
+    }
 }
