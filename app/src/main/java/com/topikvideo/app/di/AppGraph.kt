@@ -10,8 +10,6 @@ import com.topikvideo.app.data.playback.ExternalTorrServerClient
 import com.topikvideo.app.data.playback.PlaybackStarter
 import com.topikvideo.app.data.playback.StreamRegistry
 import com.topikvideo.app.data.playback.TorrentFileFetcher
-import com.topikvideo.app.data.playback.TorrentFileProbe
-import com.topikvideo.app.data.region.RegionDetector
 import com.topikvideo.app.data.settings.AppLanguage
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.settings.AppSettings
@@ -118,12 +116,13 @@ object AppGraph {
             )
             val torrentFetcher = TorrentFileFetcher(NetworkModule.okHttpClient, appContext.cacheDir)
             mediaRepository = MediaRepository(
-                fileProbe = TorrentFileProbe(externalTorrServerClient, torrentFetcher),
                 tmdb = TmdbDataSource(
                     apiProvider = tmdbClient::api,
                     apiKey = { currentSettings().tmdbApiKey },
                     imageServer = { currentSettings().tmdbImageUrl },
-                    language = { currentSettings().uiLanguage.tmdbLanguage },
+                    // Язык каталога зафиксирован (ru-RU): без принудительного перевода интерфейса
+                    // и региональных подстановок, чтобы поиск всегда шёл по русским названиям.
+                    language = { AppLanguage.RUSSIAN.tmdbLanguage },
                 ),
                 torznab = TorznabClient(NetworkModule.okHttpClient, currentSettings),
                 builtinSearch = BuiltinTorrentSearchClient(
@@ -176,12 +175,6 @@ object AppGraph {
         // Диагностический запрос к TMDB (эталонный movie/550) — результат попадёт на экран ошибки.
         launchSafely("проверка сети") { TmdbDiagnostics.runStartupProbe(NetworkModule.okHttpClient) }
         launchSafely("трекеры") { trackersRepository.refreshIfNeeded() }
-        launchSafely("регион") {
-            val current = settingsRepository.settings.first()
-            if (current.regionCountry.isBlank()) {
-                RegionDetector.detectCountry(NetworkModule.okHttpClient)?.let { settingsRepository.setRegionCountry(it) }
-            }
-        }
         launchSafely("загрузчик картинок") {
             interfaceMode().collect { mode ->
                 val previous = Coil.imageLoader(appContext)

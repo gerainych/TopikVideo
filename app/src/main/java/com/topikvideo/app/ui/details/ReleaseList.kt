@@ -24,7 +24,10 @@ import com.topikvideo.app.ui.components.formatSize
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.tvClickable
 
-/** Раздачи под главной кнопкой: карточки с цветовой полоской скорости и бейджем языка. */
+/**
+ * Полный список всех найденных раздач под главной кнопкой (как в v1.1.6):
+ * каждая раздача — отдельная карточка с названием, качеством и озвучкой.
+ */
 fun LazyListScope.releaseItems(state: DetailsUiState, onPlay: (ReleaseOption) -> Unit) {
     val catalog = state.catalog ?: return
     val options = catalog.groups
@@ -33,23 +36,16 @@ fun LazyListScope.releaseItems(state: DetailsUiState, onPlay: (ReleaseOption) ->
     if (options.isEmpty()) return
 
     item {
-        Text("Раздачи", style = MaterialTheme.typography.titleSmall, color = TopikColors.TextSecondary)
+        Text("Найденные раздачи", style = MaterialTheme.typography.titleSmall, color = TopikColors.TextSecondary)
     }
-    val tmdbOriginal = state.details?.summary?.originalLanguage
     items(options, key = { it.id }) { option ->
-        ReleaseCard(option, state.audioLanguage, tmdbOriginal, onPlay)
+        ReleaseCard(option, onPlay)
     }
 }
 
 @Composable
-private fun ReleaseCard(
-    option: ReleaseOption,
-    audioLanguage: String,
-    tmdbOriginal: String?,
-    onPlay: (ReleaseOption) -> Unit,
-) {
+private fun ReleaseCard(option: ReleaseOption, onPlay: (ReleaseOption) -> Unit) {
     val shape = RoundedCornerShape(14.dp)
-    val warning = LanguageWarning.forOption(option, audioLanguage, tmdbOriginal)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -72,7 +68,7 @@ private fun ReleaseCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = TopikColors.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -83,38 +79,26 @@ private fun ReleaseCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (warning != null) ForeignLanguageBadge(warning)
             }
         }
     }
 }
 
-private fun optionTitle(option: ReleaseOption): String = listOfNotNull(
+/** Название раздачи с индексатора; при отсутствии — описание по качеству и озвучке. */
+private fun optionTitle(option: ReleaseOption): String =
+    option.title.trim().takeIf { it.isNotBlank() }
+        ?: listOfNotNull(
+            option.quality.label,
+            "HDR".takeIf { option.hdr },
+            "Dolby Vision".takeIf { option.dolbyVision },
+            option.voiceovers.joinToString { it.label }.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+
+private fun optionDetails(option: ReleaseOption): String = listOfNotNull(
     option.quality.label,
     "HDR".takeIf { option.hdr },
     "Dolby Vision".takeIf { option.dolbyVision },
     option.voiceovers.joinToString { it.label }.takeIf { it.isNotBlank() },
-).joinToString(" · ")
-
-private fun optionDetails(option: ReleaseOption): String = listOfNotNull(
     option.sizeBytes?.let(::formatSize),
     "сезон целиком".takeIf { option.isSeasonPack },
 ).joinToString(" · ").ifBlank { "Раздача" }
-
-/** Заметный бейдж-предупреждение о другом языке видео. */
-@Composable
-fun ForeignLanguageBadge(text: String) {
-    Box(
-        modifier = Modifier
-            .background(TopikColors.Error.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TopikColors.Error,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-        )
-    }
-}

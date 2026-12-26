@@ -88,19 +88,17 @@ object Languages {
     fun isBelarus(regionCountry: String?): Boolean =
         regionCountry?.equals("BY", ignoreCase = true) == true
 
-    /** Список вариантов «Язык звуковых дорожек» для региона. */
+    /**
+     * Список вариантов «Язык звуковых дорожек». Регион больше не ограничивает выбор:
+     * доступны все языки — как в v1.1.6, без блокировок BY/UKR.
+     */
     fun audioOptions(regionCountry: String?): List<AudioLanguageOption> {
-        if (isBelarus(regionCountry)) {
-            return listOf(
-                AudioLanguageOption("ru", "Русский"),
-                AudioLanguageOption("be", "Беларуская"),
-            )
-        }
         val options = mutableListOf(
             AudioLanguageOption(AUTO, "Как язык интерфейса"),
             AudioLanguageOption("ru", "Русский"),
             AudioLanguageOption("en", "English"),
             AudioLanguageOption("uk", "Українська"),
+            AudioLanguageOption("be", "Беларуская"),
         )
         val countryLang = regionCountry?.let { COUNTRY_LANGUAGE[it.trim().uppercase()] }
         if (countryLang != null && options.none { it.key == countryLang }) {
@@ -110,11 +108,10 @@ object Languages {
         return options
     }
 
-    /** Язык по умолчанию для региона: BY — русский, иначе «как язык интерфейса». */
-    fun defaultAudioKey(regionCountry: String?): String =
-        if (isBelarus(regionCountry)) "ru" else AUTO
+    /** Язык по умолчанию: «как язык интерфейса» (без региональных ограничений). */
+    fun defaultAudioKey(regionCountry: String?): String = AUTO
 
-    /** Приводит сохранённое значение к допустимому для текущего региона. */
+    /** Приводит сохранённое значение к допустимому (регион не влияет на набор). */
     fun sanitizeAudioKey(key: String?, regionCountry: String?): String =
         key?.takeIf { candidate -> audioOptions(regionCountry).any { it.key == candidate } }
             ?: defaultAudioKey(regionCountry)

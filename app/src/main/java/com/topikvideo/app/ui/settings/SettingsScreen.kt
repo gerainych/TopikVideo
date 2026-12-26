@@ -31,7 +31,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.topikvideo.app.data.player.PlayerCatalog
-import com.topikvideo.app.data.settings.AppLanguage
 import com.topikvideo.app.data.settings.LocalAppStrings
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.data.settings.TorrentEngineType
@@ -192,14 +191,11 @@ private fun GeneralTab(
             }
         }
 
-        // 3) Язык интерфейса.
-        InterfaceLanguageSection(state.uiLanguage, viewModel::selectUiLanguage)
-
-        // 4–5) Режим и масштаб интерфейса.
+        // 3–4) Режим и масштаб интерфейса.
         InterfaceModeSection(state.interfaceMode, viewModel::selectInterfaceMode)
         ScaleSection(state.uiScalePercent, viewModel::selectUiScale)
 
-        // 6) О программе и поддержка.
+        // 5) О программе и поддержка.
         SettingsSection(
             title = strings.about,
             subtitle = "Версия ${com.topikvideo.app.BuildConfig.VERSION_NAME} • ${com.topikvideo.app.BuildConfig.BUILD_DATE}",
@@ -215,26 +211,6 @@ private fun GeneralTab(
                     onClick = viewModel::openSupport,
                     modifier = Modifier.fillMaxWidth(),
                     primary = true,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun InterfaceLanguageSection(selected: AppLanguage, onSelect: (AppLanguage) -> Unit) {
-    val strings = LocalAppStrings.current
-    SettingsSection(
-        title = strings.interfaceLanguage,
-        subtitle = "Сразу применяется к меню, кнопкам и вкладкам, а также к языку запросов TMDB.",
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppLanguage.entries.forEach { language ->
-                TvChip(
-                    text = language.label,
-                    selected = selected == language,
-                    onClick = { onSelect(language) },
-                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -270,14 +246,10 @@ private fun PlayerTab(
             }
         }
 
-        // Язык звуковых дорожек по умолчанию (регион BY — только ru/be).
+        // Язык звуковых дорожек по умолчанию (без региональных блокировок).
         SettingsSection(
             title = strings.audioLanguage,
-            subtitle = if (state.regionCountry == "BY") {
-                "Регион Беларусь: доступны «Русский» и «Беларуская»."
-            } else {
-                "Формат, выбранный здесь, применяется к автовыбору раздачи и аудиодорожки."
-            },
+            subtitle = "Формат, выбранный здесь, применяется к автовыбору раздачи и аудиодорожки.",
         ) {
             val options = state.audioOptions
             ExpandingList(

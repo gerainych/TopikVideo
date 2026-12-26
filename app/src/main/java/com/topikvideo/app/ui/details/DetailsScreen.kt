@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.topikvideo.app.data.settings.PlayerType
@@ -59,7 +60,7 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // Голосовая перемотка: во время просмотра команда применяется в плеере.
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val voice = rememberVoiceInput { spoken ->
         when (VoiceCommand.parse(spoken)) {
             is VoiceCommand.SeekTo, is VoiceCommand.SeekBy ->
@@ -99,26 +100,26 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
             item { DetailsHeader(details) }
             item { PlayButtons(state, onPlay, onFocusTop = scrollToTop) }
             item { EpisodePicker(state, { viewModel.selectSeason(it) }, viewModel::selectEpisode) }
-            item {
-                val error = state.releasesError
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when {
-                        state.releasesLoading -> LoadingView()
-                        error != null -> {
-                            MessageView(error, actionLabel = "Повторить", onAction = viewModel::loadReleases)
-                            TvButton("Настройки", onSettings)
-                        }
-                        state.catalog?.isEmpty != false -> MessageView(emptyReleasesMessage(state.releasesNotice))
-                        else -> {
-                            // Чистый выбор качества: без названий трекеров и сырых заголовков раздач.
-                            val summary = state.details?.summary
-                            QualityCardRow(QualityCards.cards(state.catalog)) { option ->
-                                if (summary != null) {
-                                    onPlay(PlayRequest(source = option.source, media = summary, episode = state.episodeRef))
-                                }
-                            }
-                        }
+
+            // Одна главная кнопка запуска выше, ниже — полный список найденных раздач (как в v1.1.6).
+            val error = state.releasesError
+            when {
+                state.releasesLoading -> item { LoadingView() }
+                error != null -> item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MessageView(error, actionLabel = "Повторить", onAction = viewModel::loadReleases)
+                        TvButton("Настройки", onSettings)
                     }
+                }
+                state.catalog?.isEmpty != false -> item { MessageView(emptyReleasesMessage(state.releasesNotice)) }
+                else -> releaseItems(state) { option ->
+                    onPlay(
+                        PlayRequest(
+                            source = option.source,
+                            media = details.summary,
+                            episode = state.episodeRef,
+                        ),
+                    )
                 }
             }
         }
@@ -128,10 +129,8 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
 @Composable
 private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, onFocusTop: () -> Unit) {
     val media = state.details?.summary ?: return
-    val quick = state.catalog?.let(QuickPlaySelector::best)
-    // Единая кнопка запуска: лучший вариант по умолчанию (1080p + русская озвучка),
-    // иначе — подобранная раздача с учётом фильтров.
-    val target = quick ?: state.selection?.option
+    // Единственная кнопка запуска: лучший вариант по умолчанию (1080p + русская озвучка).
+    val target = state.selection?.option ?: state.catalog?.let(QuickPlaySelector::best)
     val resume = state.resumePositionMs
     val focus = remember { FocusRequester() }
     // Позиция > 1 минуты — предлагаем выбор «продолжить / сначала».
@@ -179,8 +178,6 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, on
                 primary = true,
                 enabled = target != null,
             )
-            val warning = LanguageWarning.forCatalog(state.catalog, state.audioLanguage, media.originalLanguage)
-            if (warning != null) ForeignLanguageBadge(warning)
         }
         if (target != null) {
             Text(

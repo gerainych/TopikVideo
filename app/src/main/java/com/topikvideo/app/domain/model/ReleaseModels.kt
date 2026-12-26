@@ -67,6 +67,8 @@ class ReleaseOption(
     val camrip: Boolean = false,
     /** Фактический язык раздачи по маркерам названия (для предупреждения о языке). */
     val language: ReleaseLanguage = ReleaseLanguage.UNKNOWN,
+    /** Исходное название раздачи с индексатора — показывается в полном списке. */
+    val title: String = "",
 ) {
     /** Есть ли в раздаче русская озвучка/студия. */
     val hasRussian: Boolean get() = voiceovers.any { it.isRussian }
