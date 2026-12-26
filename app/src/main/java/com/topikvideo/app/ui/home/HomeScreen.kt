@@ -19,6 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +33,9 @@ import com.topikvideo.app.ui.components.MessageView
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.screenPadding
+import com.topikvideo.app.ui.voice.VoiceQueryBus
+import com.topikvideo.app.ui.voice.rememberVoiceInput
+import android.view.KeyEvent as AndroidKeyEvent
 
 class HomeActions(
     val onSearch: () -> Unit,
@@ -44,9 +50,29 @@ fun HomeScreen(actions: HomeActions, viewModel: HomeViewModel = viewModel()) {
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val history by viewModel.continueWatching.collectAsStateWithLifecycle()
     val tmdbDump by com.topikvideo.app.data.tmdb.TmdbDiagnostics.dump.collectAsStateWithLifecycle()
+    // Голосовой ввод на главной: распознанное уходит в поиск.
+    val voice = rememberVoiceInput { text ->
+        VoiceQueryBus.post(text)
+        actions.onSearch()
+    }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 24.dp)
+            .onPreviewKeyEvent { event ->
+                val code = event.nativeKeyEvent.keyCode
+                val voiceKey = code == AndroidKeyEvent.KEYCODE_SEARCH ||
+                    code == AndroidKeyEvent.KEYCODE_VOICE_ASSIST ||
+                    code == AndroidKeyEvent.KEYCODE_ASSIST
+                if (voiceKey && event.type == KeyEventType.KeyDown) {
+                    voice.start()
+                    true
+                } else {
+                    false
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TopBar(actions, loading = catalog.loading, onRefresh = viewModel::retry)
@@ -95,6 +121,7 @@ fun HomeScreen(actions: HomeActions, viewModel: HomeViewModel = viewModel()) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TopBar(actions: HomeActions, loading: Boolean, onRefresh: () -> Unit) {
+    val strings = com.topikvideo.app.data.settings.LocalAppStrings.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -109,11 +136,11 @@ private fun TopBar(actions: HomeActions, loading: Boolean, onRefresh: () -> Unit
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TvButton("Поиск", actions.onSearch, Modifier.focusRequester(focus))
-            TvButton("Вставить Magnet", actions.onMagnet)
-            TvButton("Настройки", actions.onSettings)
+            TvButton(strings.search, actions.onSearch, Modifier.focusRequester(focus))
+            TvButton(strings.magnet, actions.onMagnet)
+            TvButton(strings.settings, actions.onSettings)
             TvButton(
-                text = if (loading) "Обновление…" else "Обновить",
+                text = if (loading) strings.updating else strings.refresh,
                 onClick = onRefresh,
                 enabled = !loading,
             )

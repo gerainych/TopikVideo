@@ -20,6 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.topikvideo.app.data.settings.PlayerType
@@ -32,7 +35,10 @@ import com.topikvideo.app.ui.components.formatTime
 import com.topikvideo.app.ui.playback.PlayRequest
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.screenPadding
+import com.topikvideo.app.ui.voice.VoiceCommand
+import com.topikvideo.app.ui.voice.rememberVoiceInput
 import kotlinx.coroutines.launch
+import android.view.KeyEvent as AndroidKeyEvent
 
 @Composable
 fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, onSettings: () -> Unit) {
@@ -51,11 +57,35 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    // Голосовая перемотка: во время просмотра команда применяется в плеере.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val voice = rememberVoiceInput { spoken ->
+        when (VoiceCommand.parse(spoken)) {
+            is VoiceCommand.SeekTo, is VoiceCommand.SeekBy ->
+                android.widget.Toast.makeText(context, "Перемотка — в плеере", android.widget.Toast.LENGTH_SHORT).show()
+            null -> Unit
+        }
+    }
     // При открытии карточки всегда показываем постер, аннотацию и верхние кнопки.
     LaunchedEffect(Unit) { runCatching { listState.scrollToItem(0) } }
     val scrollToTop: () -> Unit = { scope.launch { runCatching { listState.animateScrollToItem(0) } } }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                val code = event.nativeKeyEvent.keyCode
+                val voiceKey = code == AndroidKeyEvent.KEYCODE_SEARCH ||
+                    code == AndroidKeyEvent.KEYCODE_VOICE_ASSIST ||
+                    code == AndroidKeyEvent.KEYCODE_ASSIST
+                if (voiceKey && event.type == KeyEventType.KeyDown) {
+                    voice.start()
+                    true
+                } else {
+                    false
+                }
+            },
+    ) {
         Backdrop(details.summary.backdropUrl, details.summary.posterUrl)
         // Единый LazyColumn: при возврате фокуса пультом вверх экран прокручивается
         // к верхним элементам, и аннотация, постер и кнопки снова полностью видны.

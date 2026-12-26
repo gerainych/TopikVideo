@@ -13,11 +13,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.InterfaceMode
+import com.topikvideo.app.data.settings.LocalAppStrings
 import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.components.TvChip
 
-/** Переключатель «Торрент-движок» и адрес TorrServer. */
+/** Переключатель «Торрент-движок» и адрес TorrServer (сохраняется мгновенно). */
 @Composable
 fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     SettingsSection(
@@ -58,11 +59,6 @@ fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
                     enabled = !state.isCheckingServer,
                     onClick = viewModel::checkTorrServer,
                 )
-                TvButton(
-                    text = "Сохранить адрес",
-                    enabled = state.loaded && !state.isSaving,
-                    onClick = viewModel::save,
-                )
             }
             Spacer(Modifier.height(10.dp))
             SettingsMessageText(state.message)
@@ -73,20 +69,21 @@ fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
 /** Переключатель «Режим интерфейса»; применяется сразу. */
 @Composable
 fun InterfaceModeSection(selected: InterfaceMode, onSelect: (InterfaceMode) -> Unit) {
+    val strings = LocalAppStrings.current
     SettingsSection(
-        title = "Режим интерфейса",
+        title = strings.interfaceMode,
         subtitle = "«Производительность» подходит для приставок с 1–2 ГБ памяти.",
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             PlayerOptionCard(
-                title = "Производительность",
+                title = strings.performance,
                 description = "Лёгкие картинки, без анимаций и эффектов.",
                 selected = selected == InterfaceMode.PERFORMANCE,
                 onClick = { onSelect(InterfaceMode.PERFORMANCE) },
                 modifier = Modifier.weight(1f),
             )
             PlayerOptionCard(
-                title = "Качество визуала",
+                title = strings.quality,
                 description = "Крупные постеры, плавные переходы, размытый фон и анимация фокуса.",
                 selected = selected == InterfaceMode.QUALITY,
                 onClick = { onSelect(InterfaceMode.QUALITY) },
@@ -99,8 +96,9 @@ fun InterfaceModeSection(selected: InterfaceMode, onSelect: (InterfaceMode) -> U
 /** Масштаб интерфейса; применяется мгновенно через LocalDensity. */
 @Composable
 fun ScaleSection(selected: Int, onSelect: (Int) -> Unit) {
+    val strings = LocalAppStrings.current
     SettingsSection(
-        title = "Масштаб интерфейса",
+        title = strings.uiScale,
         subtitle = "Увеличьте элементы, если сидите далеко от экрана, или уменьшите, чтобы влезало больше.",
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.topikvideo.app.crash.CrashReporter
+import com.topikvideo.app.data.settings.AppStrings
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.di.AppGraph
 import com.topikvideo.app.ui.crash.CrashReportScreen
@@ -56,6 +57,10 @@ private fun AppContent() {
     val scale by produceState(1f) {
         AppGraph.uiScalePercent().collect { value = it / 100f }
     }
+    val uiLanguage by produceState(com.topikvideo.app.data.settings.AppLanguage.DEFAULT) {
+        AppGraph.uiLanguage().collect { value = it }
+    }
+    val strings = remember(uiLanguage) { AppStrings(uiLanguage) }
     // Масштаб применяется через density в корне темы — мгновенно, без перезапуска.
     val base = LocalDensity.current
     val density = remember(base, scale) {
@@ -63,6 +68,7 @@ private fun AppContent() {
     }
     CompositionLocalProvider(
         LocalInterfaceMode provides mode,
+        com.topikvideo.app.data.settings.LocalAppStrings provides strings,
         LocalDensity provides density,
     ) {
         AppNavigation()

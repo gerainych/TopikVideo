@@ -16,9 +16,6 @@ enum class PlayerType {
     /** Just (Video) Player (com.brouken.player). */
     JUST_PLAYER,
 
-    /** Kodi (org.xbmc.kodi). */
-    KODI,
-
     /** MX Player. */
     MX_PLAYER,
 
@@ -70,6 +67,14 @@ data class AppSettings(
     val interfaceMode: InterfaceMode = InterfaceMode.PERFORMANCE,
     /** Масштаб интерфейса в процентах (100 — как есть). */
     val uiScalePercent: Int = DEFAULT_UI_SCALE,
+    /** Язык интерфейса и запросов TMDB. */
+    val uiLanguage: AppLanguage = AppLanguage.DEFAULT,
+    /** Язык звуковых дорожек по умолчанию (ключ из Languages.audioOptions). */
+    val audioLanguage: String = Languages.AUTO,
+    /** Страна по IP (ISO 3166-1 alpha-2), пусто — ещё не определена. */
+    val regionCountry: String = "",
+    /** Автоматический запуск следующей серии по окончании текущей. */
+    val autoplayNextEpisode: Boolean = true,
     /** Ссылка на APK Vimu Player для установки в обход Play Store (пусто — открыть Play Store). */
     val vimuApkUrl: String = "",
 ) {

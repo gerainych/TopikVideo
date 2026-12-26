@@ -4,6 +4,7 @@ import com.topikvideo.app.data.history.WatchHistoryEntity
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.domain.model.EpisodeRef
 import com.topikvideo.app.domain.model.MediaSummary
+import com.topikvideo.app.domain.model.MediaType
 import com.topikvideo.app.domain.model.PlaybackSource
 
 /** Что запустить и под какой записью сохранить в истории. */
@@ -49,6 +50,8 @@ data class ActivePlayback(
     val internalEngine: Boolean = false,
     /** Идентификатор TMDB для сохранения позиции, не зависящей от раздачи. */
     val tmdbId: Int? = null,
+    /** Тип контента TMDB (фильм/сериал) — нужен для автозапуска следующей серии. */
+    val mediaType: MediaType? = null,
     /** Сезон/серия для сериалов; для фильмов 0. */
     val season: Int = 0,
     val episode: Int = 0,

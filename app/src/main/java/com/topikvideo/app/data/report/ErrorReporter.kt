@@ -7,6 +7,7 @@ import com.topikvideo.app.crash.CrashReporter
 import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.di.NetworkErrorLog
 import com.topikvideo.app.di.NetworkModule
+import com.topikvideo.app.log.ErrorLogManager
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,6 +44,7 @@ object ErrorReporter {
                 player = settings.preferredPlayer.name,
                 networkErrors = NetworkErrorLog.snapshot(),
                 crash = CrashReporter.read(context),
+                errorLog = ErrorLogManager.read(),
             )
             val body = NetworkModule.json.encodeToString(Report.serializer(), payload).toRequestBody(JSON_MEDIA)
             val request = Request.Builder()
@@ -53,6 +55,9 @@ object ErrorReporter {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("Сервер ответил HTTP ${response.code}")
             }
+            // Успешная отправка — очищаем накопительный лог и отчёт о падении.
+            ErrorLogManager.clear()
+            CrashReporter.clear(context)
         }
     }
 
@@ -67,5 +72,6 @@ object ErrorReporter {
         val player: String,
         val networkErrors: List<String>,
         val crash: String?,
+        val errorLog: String? = null,
     )
 }

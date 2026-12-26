@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -88,6 +89,26 @@ class SettingsRepository(context: Context) {
         edit { prefs -> prefs[Keys.UI_SCALE_PERCENT] = AppSettings.sanitizeUiScale(percent) }
     }
 
+    /** Язык интерфейса и запросов TMDB. */
+    suspend fun setUiLanguage(language: AppLanguage) {
+        edit { prefs -> prefs[Keys.UI_LANGUAGE] = language.code }
+    }
+
+    /** Язык звуковых дорожек по умолчанию (ключ из Languages.audioOptions). */
+    suspend fun setAudioLanguage(key: String) {
+        edit { prefs -> prefs[Keys.AUDIO_LANGUAGE] = key }
+    }
+
+    /** Страна по IP, определённая фоном при старте. */
+    suspend fun setRegionCountry(code: String) {
+        edit { prefs -> prefs[Keys.REGION_COUNTRY] = code.trim().uppercase() }
+    }
+
+    /** Автозапуск следующей серии. */
+    suspend fun setAutoplayNextEpisode(enabled: Boolean) {
+        edit { prefs -> prefs[Keys.AUTOPLAY_NEXT] = enabled }
+    }
+
     /** Ссылка на APK Vimu Player (пусто — открывать Play Store). */
     suspend fun setVimuApkUrl(value: String) {
         edit { prefs -> prefs[Keys.VIMU_APK_URL] = value.trim() }
@@ -136,6 +157,13 @@ class SettingsRepository(context: Context) {
         uiScalePercent = AppSettings.sanitizeUiScale(
             this[Keys.UI_SCALE_PERCENT] ?: AppSettings.DEFAULT_UI_SCALE,
         ),
+        uiLanguage = AppLanguage.fromCode(this[Keys.UI_LANGUAGE]),
+        regionCountry = this[Keys.REGION_COUNTRY].orEmpty().trim().uppercase(),
+        audioLanguage = Languages.sanitizeAudioKey(
+            this[Keys.AUDIO_LANGUAGE],
+            this[Keys.REGION_COUNTRY].orEmpty().trim().uppercase(),
+        ),
+        autoplayNextEpisode = this[Keys.AUTOPLAY_NEXT] ?: true,
         vimuApkUrl = this[Keys.VIMU_APK_URL].orEmpty(),
     )
 
@@ -174,6 +202,10 @@ class SettingsRepository(context: Context) {
         val TORRENT_SEARCH_MODE = stringPreferencesKey("torrent_search_mode")
         val INTERFACE_MODE = stringPreferencesKey("interface_mode")
         val UI_SCALE_PERCENT = intPreferencesKey("ui_scale_percent")
+        val UI_LANGUAGE = stringPreferencesKey("ui_language")
+        val AUDIO_LANGUAGE = stringPreferencesKey("audio_language")
+        val REGION_COUNTRY = stringPreferencesKey("region_country")
+        val AUTOPLAY_NEXT = booleanPreferencesKey("autoplay_next")
         val VIMU_APK_URL = stringPreferencesKey("vimu_apk_url")
     }
 }

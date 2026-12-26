@@ -3,7 +3,6 @@ package com.topikvideo.app.data.update
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,7 +16,6 @@ import okhttp3.Request
 enum class InstallableComponent(val title: String) {
     TORRSERVER("TorrServer"),
     JUST_PLAYER("Just (Video) Player"),
-    KODI("Kodi"),
     VIMU("Vimu Player"),
 }
 
@@ -33,7 +31,6 @@ object ComponentInstaller {
 
     private const val TORRSERVER_REPO = "YouROK/TorrServer"
     private const val JUST_PLAYER_REPO = "Moneytoo/Player"
-    private const val KODI_MIRROR_BASE = "https://mirrors.kodi.tv/releases/android/"
     private const val VIMU_PACKAGE = "app.vimu.media"
 
     /** Пакеты Vimu: старый (net.gtvbox.videoplayer) и новый (app.vimu.media). */
@@ -49,7 +46,6 @@ object ComponentInstaller {
         val pkg = when (component) {
             InstallableComponent.TORRSERVER -> "ru.yourok.torrserver"
             InstallableComponent.JUST_PLAYER -> "com.brouken.player"
-            InstallableComponent.KODI -> "org.xbmc.kodi"
             InstallableComponent.VIMU -> VIMU_PACKAGE
         }
         return installed(context, pkg)
@@ -72,7 +68,6 @@ object ComponentInstaller {
             InstallableComponent.JUST_PLAYER -> latestGitHubApk(client, JUST_PLAYER_REPO) { assets ->
                 assets.firstOrNull { it.name.endsWith(".apk", true) }
             }
-            InstallableComponent.KODI -> resolveKodi(client)
             InstallableComponent.VIMU -> {
                 if (vimuApkUrl.isNotBlank()) {
                     ComponentDownload(vimuApkUrl, "vimu.apk")
@@ -112,24 +107,6 @@ object ComponentInstaller {
         }
     }
 
-    /** Определяет последний APK Kodi для архитектуры устройства по листингу зеркала. */
-    private suspend fun resolveKodi(client: OkHttpClient): ComponentDownload = withContext(Dispatchers.IO) {
-        // arm64-v8a -> "arm64-v8a/", иначе (armv7a и прочее) -> "arm/".
-        val arch = if (Build.SUPPORTED_ABIS.any { it.equals("arm64-v8a", true) }) "arm64-v8a" else "arm"
-        val mirror = "$KODI_MIRROR_BASE$arch/"
-        val request = Request.Builder().url(mirror).header("User-Agent", "TopikVideo").get().build()
-        val html = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Зеркало Kodi недоступно (HTTP ${response.code})")
-            response.body?.string().orEmpty()
-        }
-        // Первый в листинге (сортировка по дате) актуальный APK без debug/symbols.
-        val apk = KODI_APK.findAll(html)
-            .map { it.groupValues[1] }
-            .firstOrNull { !it.contains("debug", true) && !it.contains("symbols", true) }
-            ?: throw IOException("Не удалось найти APK Kodi")
-        ComponentDownload(mirror + apk, apk)
-    }
-
     /** Открывает страницу установки Vimu: Google Play, затем сайт vimu.tv (без 404). */
     private fun openVimu(context: Context) {
         val candidates = listOf(
@@ -142,8 +119,6 @@ object ComponentInstaller {
             if (runCatching { context.startActivity(intent) }.isSuccess) return
         }
     }
-
-    private val KODI_APK = Regex("""href="([^"]+\.apk)"""")
 
     @Serializable
     private data class GitHubRelease(val assets: List<Asset> = emptyList())

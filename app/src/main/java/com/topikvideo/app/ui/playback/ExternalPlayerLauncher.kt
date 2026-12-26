@@ -11,21 +11,37 @@ import com.topikvideo.app.data.settings.PlayerType
 /**
  * Сборка и проверка Intent'ов для всех поддерживаемых внешних плееров.
  *
- * Позиция продолжения всегда передаётся в миллисекундах (Int) — это общий формат
- * для Vimu, Just Player, Kodi, MX Player и VLC.
+ * Позиция продолжения всегда передаётся в миллисекундах (Int). Для Vimu Player
+ * используется «чистая» передача параметров как в Just Player: сначала
+ * setDataAndType(uri, mime), затем position, start_from и forcename.
  */
 object ExternalPlayerLauncher {
 
     private const val TAG = "ExternalPlayerLauncher"
 
-    /** Порядок подбора MIME: точный, универсальный, без типа. */
-    private val MIME_CANDIDATES = listOf<String?>("video/*", "*/*", null)
+    /** Порядок подбора MIME: MIME по расширению, универсальный, без типа. */
+    private fun mimeCandidates(url: String): List<String?> {
+        val byExtension = mimeFor(url)
+        return listOf(byExtension, "video/*", "*/*", null).distinct()
+    }
+
+    /** MIME по расширению файла: .mkv → video/x-matroska, .mp4 → video/mp4, иначе универсальный «видео». */
+    private fun mimeFor(url: String): String {
+        val path = url.substringBefore('?').lowercase()
+        return when {
+            path.endsWith(".mkv") -> "video/x-matroska"
+            path.endsWith(".mp4") || path.endsWith(".m4v") -> "video/mp4"
+            path.endsWith(".webm") -> "video/webm"
+            path.endsWith(".avi") -> "video/x-msvideo"
+            else -> "video/*"
+        }
+    }
 
     /** Интент, который реально резолвится установленным плеером, либо null. */
     fun buildIntent(context: Context, playback: ActivePlayback): Intent? {
         val info = PlayerCatalog.info(playback.player) ?: return null
         val pkg = info.installedPackage(context)
-        for (type in MIME_CANDIDATES) {
+        for (type in mimeCandidates(playback.url)) {
             val intent = intentFor(playback, type, pkg)
             val resolved = if (pkg != null) {
                 context.packageManager.resolveActivity(intent, 0)
@@ -46,23 +62,24 @@ object ExternalPlayerLauncher {
         val positionMs = playback.startPositionMs.coerceAtLeast(0L).toInt()
         val intent = Intent(Intent.ACTION_VIEW)
         when (playback.player) {
-            // Vimu API: только forcename и (при продолжении) position — без forcedirect/start_from.
+            // Vimu API: position + start_from для перехода на тайм-код, forcename — заголовок.
             PlayerType.VIMU -> {
                 intent.putExtra("forcename", playback.title)
-                if (positionMs > 0) intent.putExtra("position", positionMs)
+                if (positionMs > 0) {
+                    intent.putExtra("position", positionMs)
+                    intent.putExtra("start_from", positionMs)
+                }
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             // Just Player и MX Player умеют возвращать новую позицию при закрытии.
             PlayerType.JUST_PLAYER, PlayerType.MX_PLAYER -> {
                 intent.putExtra("position", positionMs)
                 intent.putExtra("return_result", true)
             }
-            PlayerType.KODI -> {
-                // Kodi ожидает позицию и заголовок как extras поверх URI.
+            else -> if (positionMs > 0) {
                 intent.putExtra("position", positionMs)
-                intent.putExtra("title", playback.title)
-                intent.putExtra("from_start", false)
+                intent.putExtra("start_from", positionMs)
             }
-            else -> if (positionMs > 0) intent.putExtra("position", positionMs)
         }
         if (type == null) intent.setData(uri) else intent.setDataAndType(uri, type)
         pkg?.let(intent::setPackage)

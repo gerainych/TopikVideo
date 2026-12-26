@@ -94,6 +94,7 @@ class PlaybackViewModel : ViewModel() {
             startPositionMs = startPosition,
             player = player,
             tmdbId = request.media?.id,
+            mediaType = request.media?.type,
             season = request.episode?.season ?: 0,
             episode = request.episode?.episode ?: 0,
         )
@@ -130,6 +131,7 @@ class PlaybackViewModel : ViewModel() {
             player = player,
             internalEngine = true,
             tmdbId = request.media?.id,
+            mediaType = request.media?.type,
             season = request.episode?.season ?: 0,
             episode = request.episode?.episode ?: 0,
         )

@@ -1,10 +1,12 @@
 package com.topikvideo.app.data.media
 
+import com.topikvideo.app.data.release.AudioReleaseFilter
 import com.topikvideo.app.data.release.ReleaseGrouper
 import com.topikvideo.app.data.release.ReleaseMatcher
 import com.topikvideo.app.data.release.ReleaseRequest
 import com.topikvideo.app.data.resultOf
 import com.topikvideo.app.data.settings.AppSettings
+import com.topikvideo.app.data.settings.Languages
 import com.topikvideo.app.data.tmdb.TmdbDataSource
 import com.topikvideo.app.data.torznab.BuiltinTorrentSearchClient
 import com.topikvideo.app.data.torznab.SearchOutcome
@@ -94,7 +96,10 @@ class MediaRepository(
         } else {
             searchAllTorznab(request.titles, summary.type)
         }
-        val catalog = ReleaseGrouper.group(found.items.filter { ReleaseMatcher.matches(it.title, request) })
+        // Строгая фильтрация озвучки по выбранному языку (регион BY — только русский/белорусский).
+        val audioCode = Languages.resolveAudioCode(config.audioLanguage, config.uiLanguage)
+        val matched = found.items.filter { ReleaseMatcher.matches(it.title, request) }
+        val catalog = ReleaseGrouper.group(AudioReleaseFilter.apply(matched, audioCode))
         ReleaseSearch(catalog, found.diagnostics)
     }
 

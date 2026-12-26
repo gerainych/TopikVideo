@@ -10,6 +10,8 @@ import com.topikvideo.app.data.playback.ExternalTorrServerClient
 import com.topikvideo.app.data.playback.PlaybackStarter
 import com.topikvideo.app.data.playback.StreamRegistry
 import com.topikvideo.app.data.playback.TorrentFileFetcher
+import com.topikvideo.app.data.region.RegionDetector
+import com.topikvideo.app.data.settings.AppLanguage
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.SettingsRepository
@@ -82,6 +84,7 @@ object AppGraph {
             if (initialized) return
             val appContext = context.applicationContext
             this.appContext = appContext
+            com.topikvideo.app.log.ErrorLogManager.install(appContext)
             val downloadDir = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             val errorHandler = CoroutineExceptionHandler { _, error -> Log.e(TAG, "Ошибка фоновой задачи", error) }
 
@@ -117,6 +120,7 @@ object AppGraph {
                     apiProvider = tmdbClient::api,
                     apiKey = { currentSettings().tmdbApiKey },
                     imageServer = { currentSettings().tmdbImageUrl },
+                    language = { currentSettings().uiLanguage.tmdbLanguage },
                 ),
                 torznab = TorznabClient(NetworkModule.okHttpClient, currentSettings),
                 builtinSearch = BuiltinTorrentSearchClient(
@@ -155,11 +159,26 @@ object AppGraph {
             emit(AppSettings.DEFAULT_UI_SCALE)
         }
 
+    /** Язык интерфейса; при ошибке чтения — русский. */
+    fun uiLanguage(): Flow<AppLanguage> = settingsRepository.settings
+        .map { it.uiLanguage }
+        .distinctUntilChanged()
+        .catch { error ->
+            Log.e(TAG, "Не удалось прочитать язык интерфейса", error)
+            emit(AppLanguage.DEFAULT)
+        }
+
     /** Фоновые задачи старта. Торрент-движок и локальный сервер здесь не запускаются. */
     fun startBackgroundServices() {
         // Диагностический запрос к TMDB (эталонный movie/550) — результат попадёт на экран ошибки.
         launchSafely("проверка сети") { TmdbDiagnostics.runStartupProbe(NetworkModule.okHttpClient) }
         launchSafely("трекеры") { trackersRepository.refreshIfNeeded() }
+        launchSafely("регион") {
+            val current = settingsRepository.settings.first()
+            if (current.regionCountry.isBlank()) {
+                RegionDetector.detectCountry(NetworkModule.okHttpClient)?.let { settingsRepository.setRegionCountry(it) }
+            }
+        }
         launchSafely("загрузчик картинок") {
             interfaceMode().collect { mode ->
                 val previous = Coil.imageLoader(appContext)

@@ -30,11 +30,6 @@ object PlayerCatalog {
             packages = listOf("com.brouken.player"),
         ),
         ExternalPlayerInfo(
-            type = PlayerType.KODI,
-            displayName = "Kodi",
-            packages = listOf("org.xbmc.kodi"),
-        ),
-        ExternalPlayerInfo(
             type = PlayerType.MX_PLAYER,
             displayName = "MX Player",
             packages = listOf("com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro"),

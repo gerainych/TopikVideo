@@ -36,8 +36,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.log.ErrorLogManager
 import com.topikvideo.app.ui.components.MessageView
 import com.topikvideo.app.ui.playback.ActivePlayback
+import com.topikvideo.app.ui.voice.VoiceCommand
+import com.topikvideo.app.ui.voice.rememberVoiceInput
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -48,7 +51,12 @@ private enum class TrackPanelKind { AUDIO, TEXT }
 
 /** Встроенный плеер на Media3 ExoPlayer: продолжение просмотра, D-Pad, дорожки MKV. */
 @Composable
-fun PlayerScreen(playback: ActivePlayback, onBack: () -> Unit) {
+fun PlayerScreen(
+    playback: ActivePlayback,
+    audioLanguage: String,
+    onEnded: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val selector = remember { DefaultTrackSelector(context) }
     val player = remember(playback.url) {
@@ -67,6 +75,22 @@ fun PlayerScreen(playback: ActivePlayback, onBack: () -> Unit) {
     var positionMs by remember { mutableLongStateOf(playback.startPositionMs) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var failed by remember { mutableStateOf(false) }
+    var autoTrackApplied by remember { mutableStateOf(false) }
+
+    // Голосовая перемотка по русским командам прямо во встроенном плеере.
+    val voice = rememberVoiceInput { spoken ->
+        when (val command = VoiceCommand.parse(spoken)) {
+            is VoiceCommand.SeekTo -> {
+                val duration = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+                player.seekTo(command.positionMs.coerceIn(0L, duration))
+            }
+            is VoiceCommand.SeekBy -> {
+                val duration = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+                player.seekTo((player.currentPosition + command.deltaMs).coerceIn(0L, duration))
+            }
+            null -> Unit
+        }
+    }
 
     fun saveProgress() {
         val position = player.currentPosition
@@ -105,6 +129,7 @@ fun PlayerScreen(playback: ActivePlayback, onBack: () -> Unit) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 failed = true
+                ErrorLogManager.log("player", "Ошибка воспроизведения", error)
             }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -114,6 +139,13 @@ fun PlayerScreen(playback: ActivePlayback, onBack: () -> Unit) {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    saveProgress()
+                    onEnded()
+                }
+            }
         }
         player.addListener(listener)
         onDispose {
@@ -121,6 +153,14 @@ fun PlayerScreen(playback: ActivePlayback, onBack: () -> Unit) {
             player.removeListener(listener)
             player.release()
             AppGraph.sessions.endPlayback(context)
+        }
+    }
+
+    // Автовыбор аудиодорожки, совпадающей с выбранным языком озвучки.
+    LaunchedEffect(tracksVersion, audioLanguage) {
+        if (!autoTrackApplied && player.currentTracks.groups.isNotEmpty()) {
+            VoiceTrackSelector.pick(player, selector, audioLanguage)
+            autoTrackApplied = true
         }
     }
 
@@ -166,6 +206,14 @@ fun PlayerScreen(playback: ActivePlayback, onBack: () -> Unit) {
             .focusRequester(rootFocus)
             .focusable()
             .onPreviewKeyEvent { event ->
+                val code = event.nativeKeyEvent.keyCode
+                val voiceKey = code == android.view.KeyEvent.KEYCODE_SEARCH ||
+                    code == android.view.KeyEvent.KEYCODE_VOICE_ASSIST ||
+                    code == android.view.KeyEvent.KEYCODE_ASSIST
+                if (voiceKey && event.type == KeyEventType.KeyDown) {
+                    voice.start()
+                    return@onPreviewKeyEvent true
+                }
                 if (controlsVisible || panel != null || event.type != KeyEventType.KeyDown) {
                     return@onPreviewKeyEvent false
                 }

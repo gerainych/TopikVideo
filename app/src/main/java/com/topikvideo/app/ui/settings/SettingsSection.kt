@@ -166,12 +166,11 @@ fun SettingsTextField(
     )
 }
 
-/** Строка статуса сохранения/ошибки под кнопкой. */
+/** Строка статуса/ошибки под элементами настроек. */
 @Composable
 fun SettingsMessageText(message: SettingsMessage?, modifier: Modifier = Modifier) {
     if (message == null) return
     val (text, color) = when (message) {
-        SettingsMessage.Saved -> "Настройки сохранены" to TopikColors.Success
         is SettingsMessage.Info -> message.text to TopikColors.Success
         is SettingsMessage.Error -> message.text to TopikColors.Error
     }

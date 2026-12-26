@@ -12,18 +12,19 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import retrofit2.HttpException
 
-/** Запросы к TMDB с ключом и серверами из настроек. */
+/** Запросы к TMDB с ключом, серверами и языком из настроек. */
 class TmdbDataSource(
     private val apiProvider: suspend () -> TmdbApi,
     private val apiKey: suspend () -> String,
     private val imageServer: suspend () -> String,
+    private val language: suspend () -> String,
 ) {
 
-    suspend fun trending(): TrendingCatalog = call { key, imageBase ->
+    suspend fun trending(): TrendingCatalog = call { key, imageBase, lang ->
         val api = apiProvider()
         coroutineScope {
-            val movies = async { api.trendingMovies(key).results }
-            val shows = async { api.trendingShows(key).results }
+            val movies = async { api.trendingMovies(key, language = lang).results }
+            val shows = async { api.trendingShows(key, language = lang).results }
             TrendingCatalog(
                 movies = movies.await().map { TmdbMapper.summary(it, MediaType.MOVIE, imageBase) },
                 shows = shows.await().map { TmdbMapper.summary(it, MediaType.TV, imageBase) },
@@ -32,11 +33,11 @@ class TmdbDataSource(
     }
 
     /** Страница трендов для бесконечной прокрутки. */
-    suspend fun trendingPage(page: Int): PagedCatalog = call { key, imageBase ->
+    suspend fun trendingPage(page: Int): PagedCatalog = call { key, imageBase, lang ->
         val api = apiProvider()
         coroutineScope {
-            val movies = async { api.trendingMovies(key, page = page) }
-            val shows = async { api.trendingShows(key, page = page) }
+            val movies = async { api.trendingMovies(key, language = lang, page = page) }
+            val shows = async { api.trendingShows(key, language = lang, page = page) }
             val moviePage = movies.await()
             val showPage = shows.await()
             PagedCatalog(
@@ -48,11 +49,11 @@ class TmdbDataSource(
     }
 
     /** Свежие релизы: фильмы в прокате и выходящие сейчас сериалы. */
-    suspend fun fresh(): TrendingCatalog = call { key, imageBase ->
+    suspend fun fresh(): TrendingCatalog = call { key, imageBase, lang ->
         val api = apiProvider()
         coroutineScope {
-            val movies = async { api.nowPlayingMovies(key).results }
-            val shows = async { api.onTheAirShows(key).results }
+            val movies = async { api.nowPlayingMovies(key, language = lang).results }
+            val shows = async { api.onTheAirShows(key, language = lang).results }
             TrendingCatalog(
                 movies = movies.await().map { TmdbMapper.summary(it, MediaType.MOVIE, imageBase) },
                 shows = shows.await().map { TmdbMapper.summary(it, MediaType.TV, imageBase) },
@@ -61,11 +62,11 @@ class TmdbDataSource(
     }
 
     /** Страница новинок для бесконечной прокрутки. */
-    suspend fun freshPage(page: Int): PagedCatalog = call { key, imageBase ->
+    suspend fun freshPage(page: Int): PagedCatalog = call { key, imageBase, lang ->
         val api = apiProvider()
         coroutineScope {
-            val movies = async { api.nowPlayingMovies(key, page = page) }
-            val shows = async { api.onTheAirShows(key, page = page) }
+            val movies = async { api.nowPlayingMovies(key, language = lang, page = page) }
+            val shows = async { api.onTheAirShows(key, language = lang, page = page) }
             val moviePage = movies.await()
             val showPage = shows.await()
             PagedCatalog(
@@ -80,8 +81,8 @@ class TmdbDataSource(
     suspend fun search(query: String): List<MediaSummary> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
-        return call { key, imageBase ->
-            apiProvider().searchMulti(key, trimmed).results.mapNotNull { item ->
+        return call { key, imageBase, lang ->
+            apiProvider().searchMulti(key, trimmed, language = lang).results.mapNotNull { item ->
                 when (item.mediaType) {
                     "movie" -> TmdbMapper.summary(item, MediaType.MOVIE, imageBase)
                     "tv" -> TmdbMapper.summary(item, MediaType.TV, imageBase)
@@ -91,27 +92,27 @@ class TmdbDataSource(
         }
     }
 
-    suspend fun details(type: MediaType, id: Int): MediaDetails = call { key, imageBase ->
+    suspend fun details(type: MediaType, id: Int): MediaDetails = call { key, imageBase, lang ->
         val api = apiProvider()
-        val dto = if (type == MediaType.MOVIE) api.movie(id, key) else api.show(id, key)
+        val dto = if (type == MediaType.MOVIE) api.movie(id, key, language = lang)
+        else api.show(id, key, language = lang)
         TmdbMapper.details(dto, type, imageBase)
     }
 
-    suspend fun season(showId: Int, number: Int): SeasonDetails = call { key, imageBase ->
-        TmdbMapper.season(apiProvider().season(showId, number, key), imageBase)
+    suspend fun season(showId: Int, number: Int): SeasonDetails = call { key, imageBase, lang ->
+        TmdbMapper.season(apiProvider().season(showId, number, key, language = lang), imageBase)
     }
 
-    private suspend fun <T> call(block: suspend (String, String) -> T): T {
+    private suspend fun <T> call(block: suspend (String, String, String) -> T): T {
         // API-ключ больше не обязателен: авторизацию (Bearer) подставляет прокси-воркер.
         val key = com.topikvideo.app.data.settings.AppSettings.sanitizeTmdbApiKey(apiKey())
         val imageBase = TmdbEndpoints.imageBase(imageServer())
+        val lang = runCatching { language() }.getOrDefault(TmdbApi.LANGUAGE)
         return try {
-            block(key, imageBase)
+            block(key, imageBase, lang)
         } catch (error: HttpException) {
             val retrofitResponse = error.response()
             val raw = retrofitResponse?.raw()
-            // Полный дамп реально отправленного запроса: метод+URL, заголовки запроса,
-            // заголовки ответа сервера (см. TmdbDiagnostics.describe).
             val dump = raw?.let { TmdbDiagnostics.describe(it.request, it) }
                 ?: "Дамп недоступен\nHTTP: ${error.code()}"
             val body = runCatching { retrofitResponse?.errorBody()?.string() }.getOrNull()

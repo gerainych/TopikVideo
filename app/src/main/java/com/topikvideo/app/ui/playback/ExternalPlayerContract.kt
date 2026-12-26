@@ -5,7 +5,7 @@ import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
 
 /** Позиция, которую внешний плеер вернул при закрытии. */
-data class ExternalResult(val positionMs: Long, val durationMs: Long)
+data class ExternalResult(val positionMs: Long, val durationMs: Long, val endBy: String? = null)
 
 /**
  * Запуск потока во внешнем плеере с продолжением с сохранённой позиции
@@ -25,7 +25,9 @@ class ExternalPlayerContract : ActivityResultContract<ActivePlayback, ExternalRe
             ?: extras.numberOf("time")
             ?: return null
         val duration = extras.numberOf("duration") ?: 0L
-        return ExternalResult(position, duration)
+        // Just/Vimu сообщают причину завершения: "playback_completion" при досмотре до конца.
+        val endBy = extras.getString("end_by")
+        return ExternalResult(position, duration, endBy)
     }
 
     /** Плееры отдают время то как Int, то как Long. */

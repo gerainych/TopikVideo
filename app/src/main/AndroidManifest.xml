@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Голосовой поиск и голосовая перемотка (SpeechRecognizer) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Установка APK обновления из приложения (Android 8+) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -26,7 +28,6 @@
         <package android:name="net.gtvbox.vimuhd" />
         <package android:name="net.gtvbox.videoplayer" />
         <package android:name="com.brouken.player" />
-        <package android:name="org.xbmc.kodi" />
         <package android:name="com.mxtech.videoplayer.ad" />
         <package android:name="com.mxtech.videoplayer.pro" />
         <package android:name="org.videolan.vlc" />

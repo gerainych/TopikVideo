@@ -8,12 +8,14 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.topikvideo.app.data.playback.ExternalTorrServerClient
 import com.topikvideo.app.data.player.PlayerCatalog
 import com.topikvideo.app.data.report.ErrorReporter
+import com.topikvideo.app.data.settings.AppLanguage
+import com.topikvideo.app.data.settings.AppSettings
+import com.topikvideo.app.data.settings.InterfaceMode
+import com.topikvideo.app.data.settings.Languages
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.data.settings.SettingsRepository
 import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.data.settings.TorrentSearchMode
-import com.topikvideo.app.data.settings.AppSettings
-import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.trackers.TrackersRepository
 import com.topikvideo.app.data.update.ApkInstaller
 import com.topikvideo.app.data.update.ComponentInstaller
@@ -31,14 +33,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Сообщение под кнопкой «Сохранить». */
+/** Вкладки экрана настроек. */
+enum class SettingsTab { GENERAL, PLAYER, NETWORK }
+
+/** Сообщение о результате действия (без кнопки «Сохранить»). */
 sealed interface SettingsMessage {
-    data object Saved : SettingsMessage
     data class Info(val text: String) : SettingsMessage
     data class Error(val text: String) : SettingsMessage
 }
 
 data class SettingsUiState(
+    val tab: SettingsTab = SettingsTab.GENERAL,
     val tmdbApiKey: String = AppSettings.DEFAULT_TMDB_API_KEY,
     val tmdbApiUrl: String = "",
     val tmdbImageUrl: String = "",
@@ -50,10 +55,13 @@ data class SettingsUiState(
     val torrServerUrl: String = AppSettings.DEFAULT_TORRSERVER_URL,
     val interfaceMode: InterfaceMode = InterfaceMode.PERFORMANCE,
     val uiScalePercent: Int = AppSettings.DEFAULT_UI_SCALE,
+    val uiLanguage: AppLanguage = AppLanguage.DEFAULT,
+    val audioLanguage: String = Languages.AUTO,
+    val regionCountry: String = "",
+    val autoplayNextEpisode: Boolean = true,
     val vimuApkUrl: String = "",
     val isCheckingServer: Boolean = false,
     val loaded: Boolean = false,
-    val isSaving: Boolean = false,
     val message: SettingsMessage? = null,
     val trackersCount: Int = 0,
     val engineStatus: EngineStatus = EngineStatus.STOPPED,
@@ -67,16 +75,18 @@ data class SettingsUiState(
     val installedPlayers: List<PlayerType> = emptyList(),
     /** Статус установки компонентов: true — установлен. */
     val componentStatus: Map<InstallableComponent, Boolean> = emptyMap(),
-    /** Компонент, который сейчас скачивается/устанавливается. */
     val installingComponent: InstallableComponent? = null,
     val installProgress: Int = 0,
     val installMessage: String? = null,
-    /** Отправка отчёта разработчику. */
     val sendingReport: Boolean = false,
     val reportMessage: String? = null,
-)
+) {
+    /** Варианты языка звуковых дорожек для текущего региона. */
+    val audioOptions: List<com.topikvideo.app.data.settings.AudioLanguageOption>
+        get() = Languages.audioOptions(regionCountry)
+}
 
-/** ViewModel экрана настроек: загрузка из DataStore, валидация и сохранение. */
+/** ViewModel экрана настроек: загрузка из DataStore и мгновенное сохранение. */
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     trackersRepository: TrackersRepository,
@@ -108,6 +118,10 @@ class SettingsViewModel(
                     torrServerUrl = settings.torrServerUrl,
                     interfaceMode = settings.interfaceMode,
                     uiScalePercent = settings.uiScalePercent,
+                    uiLanguage = settings.uiLanguage,
+                    audioLanguage = settings.audioLanguage,
+                    regionCountry = settings.regionCountry,
+                    autoplayNextEpisode = settings.autoplayNextEpisode,
                     vimuApkUrl = settings.vimuApkUrl,
                     loaded = true,
                 )
@@ -127,33 +141,78 @@ class SettingsViewModel(
         }
     }
 
+    fun selectTab(tab: SettingsTab) = _uiState.update { it.copy(tab = tab) }
+
+    // --- Мгновенное сохранение текстовых полей ---
+
     fun onTmdbApiKeyChange(value: String) {
         val clean = AppSettings.sanitizeTmdbApiKey(value).take(MAX_FIELD_LENGTH)
         _uiState.update { it.copy(tmdbApiKey = clean, message = null) }
+        persist { settingsRepository.updateTmdbApiKey(clean) }
     }
 
     fun onTmdbApiUrlChange(value: String) {
-        _uiState.update { it.copy(tmdbApiUrl = value.take(MAX_FIELD_LENGTH), message = null) }
+        val clean = value.take(MAX_FIELD_LENGTH)
+        _uiState.update { it.copy(tmdbApiUrl = clean, message = null) }
+        persist { settingsRepository.updateTmdbApiUrl(clean) }
     }
 
     fun onTmdbImageUrlChange(value: String) {
-        _uiState.update { it.copy(tmdbImageUrl = value.take(MAX_FIELD_LENGTH), message = null) }
+        val clean = value.take(MAX_FIELD_LENGTH)
+        _uiState.update { it.copy(tmdbImageUrl = clean, message = null) }
+        persist { settingsRepository.updateTmdbImageUrl(clean) }
     }
 
     fun onTorznabUrlChange(value: String) {
-        _uiState.update { it.copy(torznabUrl = value.take(MAX_FIELD_LENGTH), message = null) }
+        val clean = value.take(MAX_FIELD_LENGTH)
+        _uiState.update { it.copy(torznabUrl = clean, message = null) }
+        persist { settingsRepository.updateTorznabUrl(clean) }
     }
 
     fun onTorznabApiKeyChange(value: String) {
-        _uiState.update { it.copy(torznabApiKey = value.take(MAX_FIELD_LENGTH), message = null) }
+        val clean = value.take(MAX_FIELD_LENGTH)
+        _uiState.update { it.copy(torznabApiKey = clean, message = null) }
+        persist { settingsRepository.updateTorznabApiKey(clean) }
     }
 
     fun onTorrServerUrlChange(value: String) {
-        _uiState.update { it.copy(torrServerUrl = value.take(MAX_FIELD_LENGTH), message = null) }
+        val clean = value.take(MAX_FIELD_LENGTH)
+        _uiState.update { it.copy(torrServerUrl = clean, message = null) }
+        persist { settingsRepository.updateTorrServerUrl(clean) }
     }
 
     fun onVimuApkUrlChange(value: String) {
-        _uiState.update { it.copy(vimuApkUrl = value.take(MAX_FIELD_LENGTH), message = null) }
+        val clean = value.take(MAX_FIELD_LENGTH)
+        _uiState.update { it.copy(vimuApkUrl = clean, message = null) }
+        persist { settingsRepository.setVimuApkUrl(clean) }
+    }
+
+    private fun persist(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            runCatching { block() }.onFailure { error ->
+                _uiState.update {
+                    it.copy(message = SettingsMessage.Error(error.message ?: "Не удалось сохранить настройку"))
+                }
+            }
+        }
+    }
+
+    /** Язык интерфейса применяется мгновенно (локаль UI и язык запросов TMDB). */
+    fun selectUiLanguage(language: AppLanguage) {
+        _uiState.update { it.copy(uiLanguage = language, message = null) }
+        persist { settingsRepository.setUiLanguage(language) }
+    }
+
+    /** Язык звуковых дорожек по умолчанию. */
+    fun selectAudioLanguage(key: String) {
+        _uiState.update { it.copy(audioLanguage = key, message = null) }
+        persist { settingsRepository.setAudioLanguage(key) }
+    }
+
+    /** Автозапуск следующей серии. */
+    fun setAutoplayNext(enabled: Boolean) {
+        _uiState.update { it.copy(autoplayNextEpisode = enabled, message = null) }
+        persist { settingsRepository.setAutoplayNextEpisode(enabled) }
     }
 
     /** Пересчитывает установленные плееры и статус компонентов. */
@@ -206,7 +265,7 @@ class SettingsViewModel(
         }
     }
 
-    /** Скрытая отправка отчёта об ошибках на эндпоинт воркера. */
+    /** Отправка отчёта разработчику (накопительный лог ошибок + данные устройства). */
     fun sendReport() {
         if (_uiState.value.sendingReport) return
         _uiState.update { it.copy(sendingReport = true, reportMessage = "Отправка…") }
@@ -226,71 +285,36 @@ class SettingsViewModel(
         }
     }
 
-    /** Выбор плеера применяется сразу (не требует нажатия «Сохранить»). */
+    /** Выбор плеера применяется сразу. */
     fun selectPlayer(player: PlayerType) {
         _uiState.update { it.copy(preferredPlayer = player, message = null) }
-        viewModelScope.launch {
-            runCatching { settingsRepository.setPreferredPlayer(player) }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(message = SettingsMessage.Error(error.message ?: "Не удалось сохранить выбор плеера"))
-                    }
-                }
-        }
+        persist { settingsRepository.setPreferredPlayer(player) }
     }
 
-    /** Выбор торрент-движка применяется сразу; для внешнего режима сразу проверяем TorrServer. */
+    /** Выбор торрент-движка применяется сразу; для внешнего режима проверяем TorrServer. */
     fun selectEngine(engine: TorrentEngineType) {
         _uiState.update { it.copy(torrentEngine = engine, message = null) }
-        viewModelScope.launch {
-            runCatching { settingsRepository.setTorrentEngine(engine) }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(message = SettingsMessage.Error(error.message ?: "Не удалось сохранить выбор движка"))
-                    }
-                }
-        }
+        persist { settingsRepository.setTorrentEngine(engine) }
         if (engine == TorrentEngineType.EXTERNAL) checkTorrServer()
     }
 
     /** Режим интерфейса применяется сразу. */
     fun selectInterfaceMode(mode: InterfaceMode) {
         _uiState.update { it.copy(interfaceMode = mode, message = null) }
-        viewModelScope.launch {
-            runCatching { settingsRepository.setInterfaceMode(mode) }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(message = SettingsMessage.Error(error.message ?: "Не удалось сохранить режим интерфейса"))
-                    }
-                }
-        }
+        persist { settingsRepository.setInterfaceMode(mode) }
     }
 
-    /** Масштаб интерфейса применяется сразу (без перезапуска). */
+    /** Масштаб интерфейса применяется сразу. */
     fun selectUiScale(percent: Int) {
         val value = AppSettings.sanitizeUiScale(percent)
         _uiState.update { it.copy(uiScalePercent = value, message = null) }
-        viewModelScope.launch {
-            runCatching { settingsRepository.setUiScale(value) }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(message = SettingsMessage.Error(error.message ?: "Не удалось сохранить масштаб интерфейса"))
-                    }
-                }
-        }
+        persist { settingsRepository.setUiScale(value) }
     }
 
     /** Выбор режима поиска раздач применяется сразу. */
     fun selectSearchMode(mode: TorrentSearchMode) {
         _uiState.update { it.copy(torrentSearchMode = mode, message = null) }
-        viewModelScope.launch {
-            runCatching { settingsRepository.setTorrentSearchMode(mode) }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(message = SettingsMessage.Error(error.message ?: "Не удалось сохранить режим поиска"))
-                    }
-                }
-        }
+        persist { settingsRepository.setTorrentSearchMode(mode) }
     }
 
     /** Проверка доступности TorrServer (GET /echo) по адресу, введённому сейчас в поле. */
@@ -321,76 +345,6 @@ class SettingsViewModel(
                         )
                     }
                 }
-        }
-    }
-
-    /** Проверяет и сохраняет текстовые настройки одним атомарным изменением DataStore. */
-    fun save() {
-        val state = _uiState.value
-        if (state.isSaving) return
-
-        // Пустые значения допустимы: под капотом используется стандартный прокси-воркер.
-        val tmdbApiUrl = state.tmdbApiUrl.trim()
-        if (tmdbApiUrl.isNotEmpty() && !isHttpUrl(tmdbApiUrl)) {
-            _uiState.update {
-                it.copy(message = SettingsMessage.Error("Сервер TMDB API должен начинаться с http:// или https://"))
-            }
-            return
-        }
-
-        val tmdbImageUrl = state.tmdbImageUrl.trim()
-        if (tmdbImageUrl.isNotEmpty() && !isHttpUrl(tmdbImageUrl)) {
-            _uiState.update {
-                it.copy(message = SettingsMessage.Error("Сервер картинок TMDB должен начинаться с http:// или https://"))
-            }
-            return
-        }
-
-        val url = state.torznabUrl.trim()
-        if (url.isNotEmpty() && !isHttpUrl(url)) {
-            _uiState.update {
-                it.copy(message = SettingsMessage.Error("Адрес Torznab должен начинаться с http:// или https://"))
-            }
-            return
-        }
-
-        val torrServerUrl = state.torrServerUrl.trim()
-        if (torrServerUrl.isNotEmpty() && !isHttpUrl(torrServerUrl)) {
-            _uiState.update {
-                it.copy(message = SettingsMessage.Error("Адрес TorrServer должен начинаться с http:// или https://"))
-            }
-            return
-        }
-
-        _uiState.update { it.copy(isSaving = true, message = null) }
-        viewModelScope.launch {
-            runCatching {
-                val tmdbApiKey = AppSettings.sanitizeTmdbApiKey(state.tmdbApiKey)
-                    .ifEmpty { AppSettings.DEFAULT_TMDB_API_KEY }
-                settingsRepository.updateTextSettings(
-                    tmdbApiKey = tmdbApiKey,
-                    tmdbApiUrl = tmdbApiUrl,
-                    tmdbImageUrl = tmdbImageUrl,
-                    torznabUrl = url,
-                    torznabApiKey = state.torznabApiKey,
-                    torrServerUrl = torrServerUrl,
-                )
-            }.onSuccess {
-                _uiState.update {
-                    it.copy(
-                        isSaving = false,
-                        tmdbApiUrl = tmdbApiUrl,
-                        tmdbImageUrl = tmdbImageUrl,
-                        torznabUrl = url,
-                        torrServerUrl = torrServerUrl,
-                        message = SettingsMessage.Saved,
-                    )
-                }
-            }.onFailure { error ->
-                _uiState.update {
-                    it.copy(isSaving = false, message = SettingsMessage.Error(error.message ?: "Не удалось сохранить настройки"))
-                }
-            }
         }
     }
 

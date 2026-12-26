@@ -13,6 +13,7 @@ object NetworkErrorLog {
             if (errors.size >= MAX) errors.removeAt(0)
             errors.add(message)
         }
+        com.topikvideo.app.log.ErrorLogManager.log("network", message)
     }
 
     fun snapshot(): List<String> = synchronized(errors) { errors.toList() }

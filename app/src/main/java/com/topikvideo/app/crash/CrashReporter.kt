@@ -31,6 +31,7 @@ object CrashReporter {
             }.take(MAX_LENGTH)
             // commit(), а не apply(): процесс сейчас будет убит.
             prefs(context).edit().putString(KEY_REPORT, report).commit()
+            com.topikvideo.app.log.ErrorLogManager.log("crash", "Необработанное исключение (поток $threadName)", error)
         }
     }
 

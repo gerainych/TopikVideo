@@ -1,12 +1,6 @@
 package com.topikvideo.app.ui.search
 
-import android.app.Activity
-import android.content.Intent
-import android.speech.RecognizerIntent
 import android.view.KeyEvent as AndroidKeyEvent
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +36,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,33 +52,28 @@ import com.topikvideo.app.ui.components.caption
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.screenPadding
 import com.topikvideo.app.ui.theme.tvClickable
+import com.topikvideo.app.ui.voice.rememberVoiceInput
 
 @Composable
 fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recent by viewModel.recentQueries.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    val context = LocalContext.current
     val side = screenPadding()
 
-    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) viewModel.onVoiceResult(spoken)
-        }
-    }
+    // Прямое распознавание речи через SpeechRecognizer (ru-RU, partialResults).
+    val voice = rememberVoiceInput { spoken -> viewModel.onVoiceResult(spoken) }
 
     fun startVoiceSearch() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Название фильма или сериала")
-        runCatching { voiceLauncher.launch(intent) }
-            .onFailure { Toast.makeText(context, "Голосовой поиск недоступен", Toast.LENGTH_SHORT).show() }
+        voice.start()
     }
 
     // Фокус на поле только до первого поиска, иначе при возврате всплывает клавиатура.
-    LaunchedEffect(Unit) { if (state.results == null) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) {
+        if (state.results == null) runCatching { focus.requestFocus() }
+        // Запрос, распознанный на главном экране, сразу уходит в поиск.
+        com.topikvideo.app.ui.voice.VoiceQueryBus.consume()?.let(viewModel::onVoiceResult)
+    }
 
     Column(
         Modifier
@@ -95,7 +83,8 @@ fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel
             .onPreviewKeyEvent { event ->
                 val code = event.nativeKeyEvent.keyCode
                 val voiceKey = code == AndroidKeyEvent.KEYCODE_SEARCH ||
-                    code == AndroidKeyEvent.KEYCODE_VOICE_ASSIST
+                    code == AndroidKeyEvent.KEYCODE_VOICE_ASSIST ||
+                    code == AndroidKeyEvent.KEYCODE_ASSIST
                 if (voiceKey && event.type == KeyEventType.KeyDown) {
                     startVoiceSearch()
                     true

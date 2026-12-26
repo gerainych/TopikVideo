@@ -11,13 +11,14 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import com.topikvideo.app.data.settings.InterfaceMode
-import com.topikvideo.app.ui.theme.LocalInterfaceMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -32,26 +33,34 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.topikvideo.app.data.history.WatchHistoryEntity
 import com.topikvideo.app.data.player.PlayerCatalog
+import com.topikvideo.app.data.settings.InterfaceMode
+import com.topikvideo.app.data.settings.Languages
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.domain.model.EpisodeRef
 import com.topikvideo.app.domain.model.MediaSummary
 import com.topikvideo.app.domain.model.MediaType
 import com.topikvideo.app.ui.details.DetailsScreen
 import com.topikvideo.app.ui.details.DetailsViewModel
+import com.topikvideo.app.ui.details.QuickPlaySelector
 import com.topikvideo.app.ui.home.HomeActions
 import com.topikvideo.app.ui.home.HomeScreen
 import com.topikvideo.app.ui.magnet.MagnetDialog
+import com.topikvideo.app.ui.playback.ActivePlayback
 import com.topikvideo.app.ui.playback.ExternalPlayerContract
 import com.topikvideo.app.ui.playback.ExternalPlayerLauncher
+import com.topikvideo.app.ui.playback.NextEpisodeDialog
+import com.topikvideo.app.ui.playback.PlayRequest
 import com.topikvideo.app.ui.playback.PlaybackOverlay
 import com.topikvideo.app.ui.playback.PlaybackState
 import com.topikvideo.app.ui.playback.PlaybackViewModel
 import com.topikvideo.app.ui.playback.PlayerChooserDialog
 import com.topikvideo.app.ui.player.PlayerScreen
 import com.topikvideo.app.ui.search.SearchScreen
-import com.topikvideo.app.service.TorrentForegroundService
 import com.topikvideo.app.ui.settings.SettingsScreen
 import com.topikvideo.app.ui.settings.SettingsViewModel
+import com.topikvideo.app.ui.theme.LocalInterfaceMode
+import com.topikvideo.app.service.TorrentForegroundService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -65,22 +74,83 @@ private object Routes {
     fun details(type: MediaType, id: Int) = "details/${type.name}/$id"
 }
 
+/** Кандидат на автозапуск следующей серии. */
+private data class NextEpisodeCandidate(val media: MediaSummary, val season: Int, val episode: Int)
+
 /** Граф экранов и общий для них запуск воспроизведения. */
 @Composable
 fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
     val nav = rememberNavController()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val playbackState by playback.state.collectAsStateWithLifecycle()
     var magnetDialog by rememberSaveable { mutableStateOf(false) }
 
+    // Язык аудиодорожки и автозапуск серий берём из настроек.
+    val audioLanguage by produceState("ru") {
+        AppGraph.settingsRepository.settings.collect { settings ->
+            value = Languages.resolveAudioCode(settings.audioLanguage, settings.uiLanguage)
+        }
+    }
+    val autoplayNext by produceState(true) {
+        AppGraph.settingsRepository.settings.collect { value = it.autoplayNextEpisode }
+    }
+
+    var nextCandidate by remember { mutableStateOf<NextEpisodeCandidate?>(null) }
+    var autoNextCount by remember { mutableIntStateOf(0) }
+
+    // Ищет следующую серию (episode + 1 либо первый эпизод следующего сезона) через TMDB.
+    suspend fun resolveNextEpisode(current: ActivePlayback): NextEpisodeCandidate? {
+        val id = current.tmdbId ?: return null
+        if (current.mediaType != MediaType.TV) return null
+        val details = AppGraph.mediaRepository.details(MediaType.TV, id).getOrNull() ?: return null
+        val season = details.seasons.firstOrNull { it.number == current.season }
+        val next: Pair<Int, Int>? = when {
+            season != null && current.episode + 1 <= season.episodeCount -> current.season to (current.episode + 1)
+            else -> details.seasons.map { it.number }.filter { it > current.season }.minOrNull()?.let { it to 1 }
+        }
+        return next?.let { (s, e) -> NextEpisodeCandidate(details.summary, s, e) }
+    }
+
+    fun scheduleNextEpisode(current: ActivePlayback) {
+        if (!autoplayNext) return
+        if (current.mediaType != MediaType.TV || current.tmdbId == null) return
+        if (autoNextCount >= MAX_AUTO_NEXT) return
+        scope.launch {
+            resolveNextEpisode(current)?.let { nextCandidate = it }
+        }
+    }
+
+    fun playCandidate(candidate: NextEpisodeCandidate) {
+        scope.launch {
+            val withReleases = AppGraph.mediaRepository
+                .detailsWithReleases(MediaType.TV, candidate.media.id, candidate.season, candidate.episode)
+                .getOrNull() ?: return@launch
+            val catalog = withReleases.releases.getOrNull() ?: return@launch
+            val option = QuickPlaySelector.best(catalog) ?: return@launch
+            playback.play(
+                PlayRequest(
+                    source = option.source,
+                    media = candidate.media,
+                    episode = EpisodeRef(candidate.season, candidate.episode),
+                ),
+            )
+        }
+    }
+
     val externalLauncher = rememberLauncherForActivityResult(ExternalPlayerContract()) { result ->
         AppGraph.sessions.endPlayback(context)
-        if (result != null) playback.onExternalResult(result.positionMs, result.durationMs)
+        if (result != null) {
+            playback.onExternalResult(result.positionMs, result.durationMs)
+            val completed = result.endBy == "playback_completion" ||
+                (result.durationMs > 0 && result.positionMs.toDouble() / result.durationMs >= 0.9)
+            if (completed) playback.active?.let(::scheduleNextEpisode)
+        }
     }
     var chooser by remember { mutableStateOf(false) }
 
     // Запускает внешний плеер; при неудаче показывает уведомление и возвращает false.
-    fun launchExternal(target: com.topikvideo.app.ui.playback.ActivePlayback): Boolean {
+    fun launchExternal(target: ActivePlayback): Boolean {
         val launchable = ExternalPlayerLauncher.buildIntent(context, target) != null
         if (launchable && runCatching { externalLauncher.launch(target) }.isSuccess) return true
         Toast.makeText(
@@ -94,18 +164,21 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
     LaunchedEffect(playbackState) {
         val ready = playbackState as? PlaybackState.Ready ?: return@LaunchedEffect
         playback.consume()
-        // Сервис нужен только встроенному движку. Запускаем, пока приложение на переднем
-        // плане: он должен успеть вызвать startForeground() до ухода в фон (запуск плеера).
         if (ready.playback.internalEngine) TorrentForegroundService.start(context)
         when {
-            // Плеер ещё не выбран — показываем D-Pad диалог выбора.
             ready.playback.player == PlayerType.ASK -> chooser = true
             ready.playback.player == PlayerType.EXOPLAYER -> nav.navigate(Routes.PLAYER)
             !launchExternal(ready.playback) -> nav.navigate(Routes.PLAYER)
         }
     }
 
-    AppNavHost(nav, playback, onMagnet = { magnetDialog = true })
+    AppNavHost(
+        nav = nav,
+        playback = playback,
+        audioLanguage = audioLanguage,
+        onEpisodeEnded = { playback.active?.let(::scheduleNextEpisode) },
+        onMagnet = { magnetDialog = true },
+    )
 
     // Выход из приложения — только по двойному нажатию Back на главном экране.
     val backEntry by nav.currentBackStackEntryAsState()
@@ -150,11 +223,34 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
             onDismiss = { chooser = false },
         )
     }
+
+    nextCandidate?.let { candidate ->
+        NextEpisodeDialog(
+            season = candidate.season,
+            episode = candidate.episode,
+            onWatchNow = {
+                nextCandidate = null
+                autoNextCount++
+                playCandidate(candidate)
+            },
+            onCancel = {
+                nextCandidate = null
+                autoNextCount = 0
+            },
+        )
+    }
+
     PlaybackOverlay(playbackState, onCancel = playback::cancel, onDismiss = playback::consume)
 }
 
 @Composable
-private fun AppNavHost(nav: NavHostController, playback: PlaybackViewModel, onMagnet: () -> Unit) {
+private fun AppNavHost(
+    nav: NavHostController,
+    playback: PlaybackViewModel,
+    audioLanguage: String,
+    onEpisodeEnded: () -> Unit,
+    onMagnet: () -> Unit,
+) {
     val openMedia = { media: MediaSummary -> nav.navigate(Routes.details(media.type, media.id)) }
     val openSettings = { nav.navigate(Routes.SETTINGS) }
     val openHistory = { entry: WatchHistoryEntity ->
@@ -168,7 +264,6 @@ private fun AppNavHost(nav: NavHostController, playback: PlaybackViewModel, onMa
         Unit
     }
 
-    // Переходы Navigation по умолчанию — crossfade; в режиме «Производительность» отключаем.
     val fade = LocalInterfaceMode.current == InterfaceMode.QUALITY
     NavHost(
         navController = nav,
@@ -208,11 +303,19 @@ private fun AppNavHost(nav: NavHostController, playback: PlaybackViewModel, onMa
             if (active == null) {
                 LaunchedEffect(Unit) { nav.popBackStack() }
             } else {
-                PlayerScreen(active, onBack = { nav.popBackStack() })
+                PlayerScreen(
+                    playback = active,
+                    audioLanguage = audioLanguage,
+                    onEnded = onEpisodeEnded,
+                    onBack = { nav.popBackStack() },
+                )
             }
         }
     }
 }
+
+/** Максимум серий, запускаемых подряд без участия пользователя. */
+private const val MAX_AUTO_NEXT = 3
 
 /** Время, в течение которого повторное нажатие Back считается подтверждением выхода. */
 private const val EXIT_CONFIRM_MS = 2000L
