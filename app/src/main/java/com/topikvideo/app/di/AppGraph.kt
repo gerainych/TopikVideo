@@ -10,6 +10,7 @@ import com.topikvideo.app.data.playback.ExternalTorrServerClient
 import com.topikvideo.app.data.playback.PlaybackStarter
 import com.topikvideo.app.data.playback.StreamRegistry
 import com.topikvideo.app.data.playback.TorrentFileFetcher
+import com.topikvideo.app.data.playback.TorrentFileProbe
 import com.topikvideo.app.data.region.RegionDetector
 import com.topikvideo.app.data.settings.AppLanguage
 import com.topikvideo.app.data.settings.InterfaceMode
@@ -115,7 +116,9 @@ object AppGraph {
                 json = NetworkModule.json,
                 apiServer = { currentSettings().tmdbApiUrl },
             )
+            val torrentFetcher = TorrentFileFetcher(NetworkModule.okHttpClient, appContext.cacheDir)
             mediaRepository = MediaRepository(
+                fileProbe = TorrentFileProbe(externalTorrServerClient, torrentFetcher),
                 tmdb = TmdbDataSource(
                     apiProvider = tmdbClient::api,
                     apiKey = { currentSettings().tmdbApiKey },
@@ -132,7 +135,7 @@ object AppGraph {
             )
             playbackStarter = PlaybackStarter(
                 engine = engine,
-                fetcher = TorrentFileFetcher(NetworkModule.okHttpClient, appContext.cacheDir),
+                fetcher = torrentFetcher,
                 downloadDir = downloadDir,
                 external = externalTorrServerClient,
             )

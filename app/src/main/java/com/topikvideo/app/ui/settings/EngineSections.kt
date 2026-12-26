@@ -26,7 +26,7 @@ fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
         subtitle = "TorrServer — отдельное приложение на этом устройстве или в локальной сети. " +
             "Встроенный запускается только при нажатии «Смотреть».",
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PlayerOptionCard(
                 title = "TorrServer",
                 description = "Рекомендуется для слабых устройств: приложение только открывает поток.",
@@ -43,7 +43,7 @@ fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
             )
         }
         if (state.torrentEngine == TorrentEngineType.EXTERNAL) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
             SettingsLockableField(
                 value = state.torrServerUrl,
                 onValueChange = viewModel::onTorrServerUrlChange,
@@ -52,15 +52,15 @@ fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
             )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvButton(
                     text = if (state.isCheckingServer) "Проверка подключения…" else "Проверить подключение",
                     enabled = !state.isCheckingServer,
                     onClick = viewModel::checkTorrServer,
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             SettingsMessageText(state.message)
         }
     }
@@ -74,7 +74,7 @@ fun InterfaceModeSection(selected: InterfaceMode, onSelect: (InterfaceMode) -> U
         title = strings.interfaceMode,
         subtitle = "«Производительность» подходит для приставок с 1–2 ГБ памяти.",
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PlayerOptionCard(
                 title = strings.performance,
                 description = "Лёгкие картинки, без анимаций и эффектов.",

@@ -49,12 +49,12 @@ fun SettingsHeader(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Настройки источников и воспроизведения",
+            text = "Версия ${com.topikvideo.app.BuildConfig.VERSION_NAME} • ${com.topikvideo.app.BuildConfig.BUILD_DATE}",
             style = MaterialTheme.typography.bodyLarge,
-            color = TopikColors.TextSecondary,
+            color = TopikColors.Accent,
         )
         if (!external) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(6.dp))
             EngineBadge(engineStatus = engineStatus, trackersCount = trackersCount)
         }
     }
@@ -73,7 +73,7 @@ private fun EngineBadge(engineStatus: EngineStatus, trackersCount: Int) {
             .clip(RoundedCornerShape(50))
             .background(TopikColors.Card)
             .border(1.dp, Color(0xFF23262E), RoundedCornerShape(50))
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -105,20 +105,20 @@ fun SettingsSection(
         color = TopikColors.Card,
         border = BorderStroke(1.dp, Color(0xFF23262E)),
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = TopikColors.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = TopikColors.TextSecondary,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
             content()
         }
     }

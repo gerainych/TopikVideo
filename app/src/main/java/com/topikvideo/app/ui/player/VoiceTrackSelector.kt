@@ -11,11 +11,28 @@ object VoiceTrackSelector {
     /** Выбирает дорожку, совпадающую с [langCode] (ISO 639-1), если она есть в файле. */
     fun pick(player: ExoPlayer, selector: DefaultTrackSelector, langCode: String) {
         val target = codesFor(langCode)
+        // Предпочитаемый язык на случай, если метаданные дорожек ещё не разобраны.
+        selector.setParameters(
+            selector.buildUponParameters().setPreferredAudioLanguage(langCode),
+        )
         val match = PlayerTracks.audio(player).firstOrNull { option ->
             val language = languageOf(option.group, option.trackIndex)?.lowercase()
-            language != null && target.any { language.startsWith(it) }
+            (language != null && target.any { language.startsWith(it) }) ||
+                labelMatches(option, langCode)
         } ?: return
         PlayerTracks.select(player, selector, C.TRACK_TYPE_AUDIO, match)
+    }
+
+    /** Дополнительная проверка по названию дорожки («Русский», «RUS», «Українська»). */
+    private fun labelMatches(option: TrackOption, langCode: String): Boolean {
+        val label = option.label.lowercase()
+        return when (langCode) {
+            "ru" -> "рус" in label || "russ" in label || "rus" in label
+            "uk" -> "укр" in label || "ukrain" in label
+            "be" -> "беларус" in label || "belar" in label
+            "en" -> "english" in label || "англ" in label
+            else -> false
+        }
     }
 
     private fun languageOf(group: Tracks.Group, trackIndex: Int): String? =

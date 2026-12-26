@@ -16,7 +16,13 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 9
-        versionName = "1.1.7"
+        versionName = "1.2.0"
+
+        buildConfigField(
+            "String",
+            "BUILD_DATE",
+            "\"26.12.2026\"",
+        )
 
         buildConfigField(
             "String",

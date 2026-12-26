@@ -290,7 +290,10 @@ private fun AppNavHost(
                 engineState = AppGraph.engineState,
                 externalTorrServerClient = AppGraph.externalTorrServerClient,
             )
-            SettingsScreen(viewModel = viewModel(factory = factory))
+            SettingsScreen(
+                viewModel = viewModel(factory = factory),
+                onBack = { nav.popBackStack() },
+            )
         }
         composable(Routes.DETAILS) { entry ->
             val type = MediaType.valueOf(entry.arguments?.getString("type").orEmpty())

@@ -42,7 +42,10 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 )
                 AboutRow("Разработчик", "Gerainych")
                 AboutRow("Дата создания", "Декабрь 2026")
-                AboutRow("Версия приложения", BuildConfig.VERSION_NAME)
+                AboutRow(
+                    "Версия приложения",
+                    "Версия ${BuildConfig.VERSION_NAME} • ${BuildConfig.BUILD_DATE}",
+                )
                 TvButton(
                     text = "Закрыть",
                     onClick = onDismiss,

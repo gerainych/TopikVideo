@@ -34,7 +34,7 @@ fun TvButton(
         modifier = modifier
             .tvClickable(shape, enabled = enabled, onClick = onClick)
             .background(background)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -54,7 +54,7 @@ fun TvChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
         modifier = modifier
             .tvClickable(shape, onClick = onClick)
             .background(if (selected) TopikColors.Accent else TopikColors.FieldBackground)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Text(
             text = text,

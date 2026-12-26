@@ -43,7 +43,7 @@ fun <T> ExpandingList(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -56,7 +56,7 @@ fun <T> ExpandingList(
                 .tvClickable(shape, onClick = { expanded = !expanded })
                 .background(TopikColors.FieldBackground)
                 .border(2.dp, TopikColors.Outline, shape)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -69,7 +69,7 @@ fun <T> ExpandingList(
             Arrow(up = expanded)
         }
         if (expanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 options.forEach { option ->
                     val isSelected = option == selected
                     TvButton(

@@ -33,11 +33,11 @@ fun ComponentRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(TopikColors.FieldBackground)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 text = component.title,
                 style = MaterialTheme.typography.titleMedium,

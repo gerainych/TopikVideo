@@ -30,9 +30,7 @@ object ExternalPlayerLauncher {
         val path = url.substringBefore('?').lowercase()
         return when {
             path.endsWith(".mkv") -> "video/x-matroska"
-            path.endsWith(".mp4") || path.endsWith(".m4v") -> "video/mp4"
-            path.endsWith(".webm") -> "video/webm"
-            path.endsWith(".avi") -> "video/x-msvideo"
+            path.endsWith(".mp4") -> "video/mp4"
             else -> "video/*"
         }
     }
@@ -61,14 +59,14 @@ object ExternalPlayerLauncher {
         val uri = Uri.parse(playback.url)
         val positionMs = playback.startPositionMs.coerceAtLeast(0L).toInt()
         val intent = Intent(Intent.ACTION_VIEW)
+        // Сначала data/type, затем extras — как в рабочем запуске Just (Video) Player.
+        if (type == null) intent.setData(uri) else intent.setDataAndType(uri, type)
         when (playback.player) {
             // Vimu API: position + start_from для перехода на тайм-код, forcename — заголовок.
             PlayerType.VIMU -> {
+                intent.putExtra("position", positionMs)
+                intent.putExtra("start_from", positionMs)
                 intent.putExtra("forcename", playback.title)
-                if (positionMs > 0) {
-                    intent.putExtra("position", positionMs)
-                    intent.putExtra("start_from", positionMs)
-                }
                 intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             // Just Player и MX Player умеют возвращать новую позицию при закрытии.
@@ -81,7 +79,6 @@ object ExternalPlayerLauncher {
                 intent.putExtra("start_from", positionMs)
             }
         }
-        if (type == null) intent.setData(uri) else intent.setDataAndType(uri, type)
         pkg?.let(intent::setPackage)
         return intent
     }

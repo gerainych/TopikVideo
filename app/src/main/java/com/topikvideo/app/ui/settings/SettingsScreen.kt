@@ -1,5 +1,6 @@
 package com.topikvideo.app.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,9 +19,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -40,14 +45,37 @@ import com.topikvideo.app.ui.theme.TopikColors
 /** Подсказка для пустых полей серверов: пустое значение — стандартный прокси-воркер. */
 private const val EMPTY_SERVER_HINT = "Пусто = стандартный сервер"
 
+/** Плееры, доступные для выбора по умолчанию (без Kodi). */
+private val SELECTABLE_PLAYERS = listOf(
+    PlayerType.ASK,
+    PlayerType.VIMU,
+    PlayerType.JUST_PLAYER,
+    PlayerType.EXOPLAYER,
+)
+
 /** Экран настроек TopikVideo: 3 вкладки, D-Pad, мгновенное сохранение. */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
+    val topFocus = remember { FocusRequester() }
+
+    // «Назад» с вкладок «Проигрыватель»/«Сетевые настройки» возвращает на «Основные».
+    BackHandler {
+        if (state.tab != SettingsTab.GENERAL) {
+            viewModel.selectTab(SettingsTab.GENERAL)
+        } else {
+            onBack()
+        }
+    }
+
+    LaunchedEffect(state.tab) {
+        if (state.tab == SettingsTab.GENERAL) runCatching { topFocus.requestFocus() }
+    }
 
     Box(
         modifier = modifier
@@ -59,7 +87,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 56.dp, vertical = 40.dp),
+                .padding(horizontal = 48.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth()) {
@@ -68,17 +96,17 @@ fun SettingsScreen(
                     trackersCount = state.trackersCount,
                     external = state.torrentEngine == TorrentEngineType.EXTERNAL,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(10.dp))
                 SettingsTabs(selected = state.tab, onSelect = viewModel::selectTab)
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(12.dp))
 
                 when (state.tab) {
-                    SettingsTab.GENERAL -> GeneralTab(state, viewModel, strings)
+                    SettingsTab.GENERAL -> GeneralTab(state, viewModel, strings, topFocus)
                     SettingsTab.PLAYER -> PlayerTab(state, viewModel, strings)
                     SettingsTab.NETWORK -> NetworkTab(state, viewModel, strings)
                 }
 
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -95,7 +123,7 @@ private fun SettingsTabs(selected: SettingsTab, onSelect: (SettingsTab) -> Unit)
         SettingsTab.PLAYER to strings.tabPlayer,
         SettingsTab.NETWORK to strings.tabNetwork,
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         tabs.forEach { (tab, label) ->
             TvChip(
                 text = label,
@@ -112,16 +140,17 @@ private fun GeneralTab(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     strings: com.topikvideo.app.data.settings.AppStrings,
+    topFocus: FocusRequester,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // 1–2) Обновление и отчёт — первыми строками.
         SettingsSection(title = strings.checkUpdates, subtitle = "Проверка новой версии приложения.") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TvButton(
                     text = if (state.checkingUpdate) "Проверка…" else strings.checkUpdates,
                     enabled = !state.checkingUpdate,
                     onClick = viewModel::checkForUpdate,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(topFocus),
                     primary = true,
                 )
                 TvButton(
@@ -155,18 +184,21 @@ private fun GeneralTab(
         ScaleSection(state.uiScalePercent, viewModel::selectUiScale)
 
         // 6) О программе и поддержка.
-        SettingsSection(title = strings.about, subtitle = "Сведения о приложении, версии и лицензиях.") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SettingsSection(
+            title = strings.about,
+            subtitle = "Версия ${com.topikvideo.app.BuildConfig.VERSION_NAME} • ${com.topikvideo.app.BuildConfig.BUILD_DATE}",
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TvButton(
+                    text = strings.about,
+                    onClick = viewModel::openAbout,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 TvButton(
                     text = strings.support,
                     onClick = viewModel::openSupport,
                     modifier = Modifier.fillMaxWidth(),
                     primary = true,
-                )
-                TvButton(
-                    text = strings.about,
-                    onClick = viewModel::openAbout,
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -180,7 +212,7 @@ private fun InterfaceLanguageSection(selected: AppLanguage, onSelect: (AppLangua
         title = strings.interfaceLanguage,
         subtitle = "Сразу применяется к меню, кнопкам и вкладкам, а также к языку запросов TMDB.",
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AppLanguage.entries.forEach { language ->
                 TvChip(
                     text = language.label,
@@ -199,27 +231,26 @@ private fun PlayerTab(
     viewModel: SettingsViewModel,
     strings: com.topikvideo.app.data.settings.AppStrings,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SettingsSection(
             title = strings.defaultPlayer,
             subtitle = "Текущий: ${PlayerCatalog.displayName(state.preferredPlayer)}.",
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                (listOf(PlayerType.ASK, PlayerType.EXOPLAYER) + state.installedPlayers)
-                    .distinct()
-                    .forEach { type ->
-                        PlayerOptionCard(
-                            title = PlayerCatalog.displayName(type),
-                            description = when (type) {
-                                PlayerType.ASK -> "Показывать диалог выбора при каждом запуске видео"
-                                PlayerType.EXOPLAYER -> "Встроенный Media3 ExoPlayer"
-                                else -> "Внешний плеер"
-                            },
-                            selected = state.preferredPlayer == type,
-                            onClick = { viewModel.selectPlayer(type) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SELECTABLE_PLAYERS.forEach { type ->
+                    PlayerOptionCard(
+                        title = PlayerCatalog.displayName(type),
+                        description = when (type) {
+                            PlayerType.ASK -> "Показывать диалог выбора при каждом запуске видео"
+                            PlayerType.EXOPLAYER -> "Встроенный Media3 ExoPlayer"
+                            PlayerType.VIMU -> "Внешний плеер с поддержкой тайм-кода"
+                            else -> "Внешний плеер Just (Video) Player"
+                        },
+                        selected = state.preferredPlayer == type,
+                        onClick = { viewModel.selectPlayer(type) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
 
@@ -244,7 +275,7 @@ private fun PlayerTab(
 
         // Автозапуск следующей серии.
         SettingsSection(title = strings.autoplayNext, subtitle = "После окончания серии предложит следующую с отсчётом.") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvChip(
                     text = strings.on,
                     selected = state.autoplayNextEpisode,
@@ -264,7 +295,7 @@ private fun PlayerTab(
             title = strings.components,
             subtitle = "Скачайте и установите TorrServer и плееры прямо отсюда.",
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 InstallableComponent.entries.forEach { component ->
                     ComponentRow(
                         component = component,
@@ -274,7 +305,7 @@ private fun PlayerTab(
                         onClick = { viewModel.installComponent(component) },
                     )
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 SettingsLockableField(
                     value = state.vimuApkUrl,
                     onValueChange = viewModel::onVimuApkUrlChange,
@@ -304,14 +335,14 @@ private fun NetworkTab(
     viewModel: SettingsViewModel,
     strings: com.topikvideo.app.data.settings.AppStrings,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         EngineSection(state, viewModel)
 
         SettingsSection(
             title = strings.servers,
             subtitle = "Пусто — стандартный сервер. Активируйте редактирование правой галочкой.",
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingsLockableField(
                     value = state.tmdbApiUrl,
                     onValueChange = viewModel::onTmdbApiUrlChange,
@@ -351,7 +382,7 @@ private fun NetworkTab(
             title = "Поиск раздач",
             subtitle = "Автономный поиск работает без внешнего сервера.",
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlayerOptionCard(
                     title = "Автономный поиск",
                     description = "Встроенный поиск по публичным агрегаторам.",

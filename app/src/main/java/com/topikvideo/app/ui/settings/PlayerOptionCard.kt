@@ -51,13 +51,13 @@ fun PlayerOptionCard(
             .tvClickable(shape, focusedScale = 1.04f, onClick = onClick)
             .background(TopikColors.FieldBackground)
             // Внутренняя рамка выбора не перекрывает внешнюю рамку фокуса.
-            .padding(3.dp)
+            .padding(2.dp)
             .border(2.dp, if (selected) TopikColors.Accent else TopikColors.Outline, shape)
-            .padding(20.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SelectionMark(selected = selected)
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -65,11 +65,12 @@ fun PlayerOptionCard(
                 color = TopikColors.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(4.dp))
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = TopikColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

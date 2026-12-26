@@ -117,6 +117,29 @@ class ExternalTorrServerClient(
             }
         }
 
+    /**
+     * Возвращает пути файлов раздачи через TorrServer (опрос метаданных до [timeoutMs]).
+     * Пустой список — метаданные не появились вовремя.
+     */
+    suspend fun listFilePaths(hash: String, timeoutMs: Long = PROBE_TIMEOUT_MS): Result<List<String>> =
+        withContext(Dispatchers.IO) {
+            resultOf {
+                val base = baseUrl()
+                val deadline = System.currentTimeMillis() + timeoutMs
+                var paths: List<String> = emptyList()
+                while (true) {
+                    val files = fetchFiles(base, hash)
+                    if (files.isNotEmpty()) {
+                        paths = files.map { it.path }
+                        break
+                    }
+                    if (System.currentTimeMillis() >= deadline) break
+                    delay(POLL_INTERVAL_MS)
+                }
+                paths
+            }
+        }
+
     /** Полностью очищает раздачу в памяти TorrServer: сначала drop (остановка), затем rem (удаление). */
     suspend fun remove(hash: String): Result<Unit> = withContext(Dispatchers.IO) {
         resultOf {
@@ -231,6 +254,7 @@ class ExternalTorrServerClient(
     private companion object {
         val JSON_MEDIA = "application/json".toMediaType()
         const val METADATA_TIMEOUT_MS = 60_000L
+        const val PROBE_TIMEOUT_MS = 12_000L
         const val POLL_INTERVAL_MS = 700L
     }
 }
