@@ -27,9 +27,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.topikvideo.app.data.player.PlayerCatalog
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.data.settings.TorrentSearchMode
+import com.topikvideo.app.data.update.InstallableComponent
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.theme.TopikColors
 
@@ -162,26 +164,64 @@ fun SettingsScreen(
 
                 SettingsSection(
                     title = "Плеер по умолчанию",
-                    subtitle = "Чем открывать выбранную раздачу. Выбор применяется сразу.",
+                    subtitle = "Текущий: ${PlayerCatalog.displayName(state.preferredPlayer)}. " +
+                        "Выбор применяется сразу и действует до следующего изменения.",
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        PlayerOptionCard(
-                            title = "Встроенный ExoPlayer",
-                            description = "Media3 ExoPlayer внутри приложения: пульт, история, без переключений.",
-                            selected = state.preferredPlayer == PlayerType.EXOPLAYER,
-                            onClick = { viewModel.selectPlayer(PlayerType.EXOPLAYER) },
-                            modifier = Modifier.weight(1f),
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        (listOf(PlayerType.ASK, PlayerType.EXOPLAYER) + state.installedPlayers)
+                            .distinct()
+                            .forEach { type ->
+                                PlayerOptionCard(
+                                    title = PlayerCatalog.displayName(type),
+                                    description = when (type) {
+                                        PlayerType.ASK -> "Показывать диалог выбора при каждом запуске видео"
+                                        PlayerType.EXOPLAYER -> "Встроенный Media3 ExoPlayer"
+                                        else -> "Внешний плеер"
+                                    },
+                                    selected = state.preferredPlayer == type,
+                                    onClick = { viewModel.selectPlayer(type) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+
+                SettingsSection(
+                    title = "Установка компонентов",
+                    subtitle = "Скачайте и установите TorrServer и плееры прямо отсюда. " +
+                        "Загрузка идёт с прогрессом, установка — через системный установщик.",
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        InstallableComponent.entries.forEach { component ->
+                            ComponentRow(
+                                component = component,
+                                installed = state.componentStatus[component] == true,
+                                busy = state.installingComponent == component,
+                                progress = state.installProgress,
+                                onClick = { viewModel.installComponent(component) },
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        SettingsLockableField(
+                            value = state.vimuApkUrl,
+                            onValueChange = viewModel::onVimuApkUrlChange,
+                            label = "Ссылка на APK Vimu (необязательно)",
+                            placeholder = "Пусто — открыть Play Store",
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Done,
+                            ),
                         )
-                        PlayerOptionCard(
-                            title = "Vimu Player",
-                            description = "Внешний плеер app.vimu.media: максимум кодеков и аудиодорожек.",
-                            selected = state.preferredPlayer == PlayerType.VIMU,
-                            onClick = { viewModel.selectPlayer(PlayerType.VIMU) },
-                            modifier = Modifier.weight(1f),
-                        )
+                        state.installMessage?.let { message ->
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = TopikColors.TextSecondary,
+                            )
+                        }
                     }
                 }
 
@@ -189,15 +229,23 @@ fun SettingsScreen(
 
                 SettingsSection(
                     title = "Обновления и информация",
-                    subtitle = "Проверка новой версии через GitHub Releases и сведения о приложении.",
+                    subtitle = "Проверка новой версии через GitHub Releases, отчёт разработчику и сведения о приложении.",
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
                         TvButton(
                             text = if (state.checkingUpdate) "Проверка…" else "Обновить",
                             enabled = !state.checkingUpdate,
                             onClick = viewModel::checkForUpdate,
                         )
                         TvButton(text = "О программе", onClick = viewModel::openAbout)
+                        TvButton(
+                            text = if (state.sendingReport) "Отправка…" else "Отправить отчёт разработчику",
+                            enabled = !state.sendingReport,
+                            onClick = viewModel::sendReport,
+                        )
                     }
                     state.updateMessage?.let { message ->
                         Spacer(Modifier.height(12.dp))
@@ -205,6 +253,14 @@ fun SettingsScreen(
                             text = message,
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (state.updateFailed) TopikColors.Error else TopikColors.Success,
+                        )
+                    }
+                    state.reportMessage?.let { message ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (message.startsWith("Отчёт")) TopikColors.Success else TopikColors.Error,
                         )
                     }
                 }

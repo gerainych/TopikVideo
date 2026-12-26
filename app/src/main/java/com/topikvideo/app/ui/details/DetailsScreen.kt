@@ -3,11 +3,12 @@ package com.topikvideo.app.ui.details
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,29 +46,34 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
         return
     }
 
+    val listState = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         Backdrop(details.summary.backdropUrl, details.summary.posterUrl)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = screenPadding(), vertical = 32.dp),
+        // Единый LazyColumn: при возврате фокуса пультом вверх экран прокручивается
+        // к верхним элементам, и аннотация, постер и кнопки снова полностью видны.
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = screenPadding(), vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            DetailsHeader(details)
-            PlayButtons(state, onPlay)
-            EpisodePicker(state, { viewModel.selectSeason(it) }, viewModel::selectEpisode)
-
-            val selection = state.selection
-            val error = state.releasesError
-            when {
-                state.releasesLoading -> LoadingView()
-                error != null -> {
-                    MessageView(error, actionLabel = "Повторить", onAction = viewModel::loadReleases)
-                    TvButton("Настройки", onSettings)
+            item { DetailsHeader(details) }
+            item { PlayButtons(state, onPlay) }
+            item { EpisodePicker(state, { viewModel.selectSeason(it) }, viewModel::selectEpisode) }
+            item {
+                val selection = state.selection
+                val error = state.releasesError
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when {
+                        state.releasesLoading -> LoadingView()
+                        error != null -> {
+                            MessageView(error, actionLabel = "Повторить", onAction = viewModel::loadReleases)
+                            TvButton("Настройки", onSettings)
+                        }
+                        selection?.option == null -> MessageView(emptyReleasesMessage(state.releasesNotice))
+                        else -> ReleaseChips(selection, viewModel::setFilter)
+                    }
                 }
-                selection?.option == null -> MessageView(emptyReleasesMessage(state.releasesNotice))
-                else -> ReleaseChips(selection, viewModel::setFilter)
             }
         }
     }

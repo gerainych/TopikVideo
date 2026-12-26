@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.topikvideo.app.data.playback.ExternalTorrServerClient
+import com.topikvideo.app.data.player.PlayerCatalog
+import com.topikvideo.app.data.report.ErrorReporter
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.data.settings.SettingsRepository
 import com.topikvideo.app.data.settings.TorrentEngineType
@@ -14,6 +16,8 @@ import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.trackers.TrackersRepository
 import com.topikvideo.app.data.update.ApkInstaller
+import com.topikvideo.app.data.update.ComponentInstaller
+import com.topikvideo.app.data.update.InstallableComponent
 import com.topikvideo.app.data.update.UpdateChecker
 import com.topikvideo.app.data.update.UpdateStatus
 import com.topikvideo.app.di.AppGraph
@@ -46,6 +50,7 @@ data class SettingsUiState(
     val torrServerUrl: String = AppSettings.DEFAULT_TORRSERVER_URL,
     val interfaceMode: InterfaceMode = InterfaceMode.PERFORMANCE,
     val uiScalePercent: Int = AppSettings.DEFAULT_UI_SCALE,
+    val vimuApkUrl: String = "",
     val isCheckingServer: Boolean = false,
     val loaded: Boolean = false,
     val isSaving: Boolean = false,
@@ -57,6 +62,17 @@ data class SettingsUiState(
     val updateMessage: String? = null,
     val updateFailed: Boolean = false,
     val aboutVisible: Boolean = false,
+    /** Установленные на устройстве внешние плееры. */
+    val installedPlayers: List<PlayerType> = emptyList(),
+    /** Статус установки компонентов: true — установлен. */
+    val componentStatus: Map<InstallableComponent, Boolean> = emptyMap(),
+    /** Компонент, который сейчас скачивается/устанавливается. */
+    val installingComponent: InstallableComponent? = null,
+    val installProgress: Int = 0,
+    val installMessage: String? = null,
+    /** Отправка отчёта разработчику. */
+    val sendingReport: Boolean = false,
+    val reportMessage: String? = null,
 )
 
 /** ViewModel экрана настроек: загрузка из DataStore, валидация и сохранение. */
@@ -91,9 +107,11 @@ class SettingsViewModel(
                     torrServerUrl = settings.torrServerUrl,
                     interfaceMode = settings.interfaceMode,
                     uiScalePercent = settings.uiScalePercent,
+                    vimuApkUrl = settings.vimuApkUrl,
                     loaded = true,
                 )
             }
+            refreshComponentStatus()
             if (settings.torrentEngine == TorrentEngineType.EXTERNAL) checkTorrServer()
         }
         viewModelScope.launch {
@@ -131,6 +149,76 @@ class SettingsViewModel(
 
     fun onTorrServerUrlChange(value: String) {
         _uiState.update { it.copy(torrServerUrl = value.take(MAX_FIELD_LENGTH), message = null) }
+    }
+
+    fun onVimuApkUrlChange(value: String) {
+        _uiState.update { it.copy(vimuApkUrl = value.take(MAX_FIELD_LENGTH), message = null) }
+    }
+
+    /** Пересчитывает установленные плееры и статус компонентов. */
+    fun refreshComponentStatus() {
+        val context = AppGraph.appContext
+        val installed = PlayerCatalog.externalPlayers
+            .filter { it.installedPackage(context) != null }
+            .map { it.type }
+        val status = InstallableComponent.entries.associateWith { ComponentInstaller.isInstalled(context, it) }
+        _uiState.update { it.copy(installedPlayers = installed, componentStatus = status) }
+    }
+
+    /** Устанавливает компонент: скачивание с прогрессом и запуск системного установщика. */
+    fun installComponent(component: InstallableComponent) {
+        if (_uiState.value.installingComponent != null) return
+        _uiState.update { it.copy(installingComponent = component, installProgress = 0, installMessage = null) }
+        viewModelScope.launch {
+            try {
+                ComponentInstaller.install(
+                    context = AppGraph.appContext,
+                    client = NetworkModule.okHttpClient,
+                    component = component,
+                    vimuApkUrl = _uiState.value.vimuApkUrl,
+                    onProgress = { percent -> _uiState.update { it.copy(installProgress = percent) } },
+                )
+                _uiState.update {
+                    it.copy(
+                        installingComponent = null,
+                        installProgress = 0,
+                        installMessage = "Подтвердите установку ${component.title}",
+                    )
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        installingComponent = null,
+                        installProgress = 0,
+                        installMessage = "Не удалось установить ${component.title}: ${error.message}",
+                    )
+                }
+            } finally {
+                refreshComponentStatus()
+            }
+        }
+    }
+
+    /** Скрытая отправка отчёта об ошибках на эндпоинт воркера. */
+    fun sendReport() {
+        if (_uiState.value.sendingReport) return
+        _uiState.update { it.copy(sendingReport = true, reportMessage = "Отправка…") }
+        viewModelScope.launch {
+            val settings = runCatching { settingsRepository.settings.first() }.getOrNull() ?: AppSettings()
+            val result = ErrorReporter.send(AppGraph.appContext, NetworkModule.okHttpClient, settings)
+            _uiState.update {
+                it.copy(
+                    sendingReport = false,
+                    reportMessage = if (result.isSuccess) {
+                        "Отчёт успешно отправлен"
+                    } else {
+                        "Не удалось отправить отчёт: ${result.exceptionOrNull()?.message}"
+                    },
+                )
+            }
+        }
     }
 
     /** Выбор плеера применяется сразу (не требует нажатия «Сохранить»). */

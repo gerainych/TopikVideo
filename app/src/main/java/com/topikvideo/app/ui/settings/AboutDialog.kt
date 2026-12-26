@@ -41,7 +41,6 @@ fun AboutDialog(onDismiss: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
                 AboutRow("Разработчик", "Gerainych")
-                AboutRow("E-mail", "gerainych@gmail.com")
                 AboutRow("Дата создания", "Декабрь 2026")
                 AboutRow("Версия приложения", BuildConfig.VERSION_NAME)
                 TvButton(

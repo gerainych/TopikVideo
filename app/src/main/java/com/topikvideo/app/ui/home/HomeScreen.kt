@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -48,7 +49,7 @@ fun HomeScreen(actions: HomeActions, viewModel: HomeViewModel = viewModel()) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TopBar(actions)
+        TopBar(actions, loading = catalog.loading, onRefresh = viewModel::retry)
         ContinueWatchingRow(history, actions.onOpenHistory) { viewModel.removeFromHistory(it.key) }
         if (catalog.loading) LoadingView()
         catalog.error?.let {
@@ -79,12 +80,21 @@ fun HomeScreen(actions: HomeActions, viewModel: HomeViewModel = viewModel()) {
             loadingMore = catalog.popularLoadingMore,
             onLoadMore = if (catalog.popularHasMore) viewModel::loadMorePopular else null,
         )
+        // Нижняя кнопка обновления: удобно на пульте после просмотра лент.
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            TvButton(
+                text = if (catalog.loading) "Обновление…" else "Обновить",
+                onClick = viewModel::retry,
+                enabled = !catalog.loading,
+                modifier = Modifier.padding(horizontal = screenPadding()),
+            )
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TopBar(actions: HomeActions) {
+private fun TopBar(actions: HomeActions, loading: Boolean, onRefresh: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -102,6 +112,11 @@ private fun TopBar(actions: HomeActions) {
             TvButton("Поиск", actions.onSearch, Modifier.focusRequester(focus))
             TvButton("Вставить Magnet", actions.onMagnet)
             TvButton("Настройки", actions.onSettings)
+            TvButton(
+                text = if (loading) "Обновление…" else "Обновить",
+                onClick = onRefresh,
+                enabled = !loading,
+            )
         }
     }
 }

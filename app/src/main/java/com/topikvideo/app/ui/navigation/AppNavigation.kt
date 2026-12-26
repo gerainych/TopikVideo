@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +31,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.topikvideo.app.data.history.WatchHistoryEntity
+import com.topikvideo.app.data.player.PlayerCatalog
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.di.AppGraph
 import com.topikvideo.app.domain.model.MediaSummary
@@ -39,16 +41,19 @@ import com.topikvideo.app.ui.details.DetailsViewModel
 import com.topikvideo.app.ui.home.HomeActions
 import com.topikvideo.app.ui.home.HomeScreen
 import com.topikvideo.app.ui.magnet.MagnetDialog
+import com.topikvideo.app.ui.playback.ExternalPlayerContract
+import com.topikvideo.app.ui.playback.ExternalPlayerLauncher
 import com.topikvideo.app.ui.playback.PlaybackOverlay
 import com.topikvideo.app.ui.playback.PlaybackState
 import com.topikvideo.app.ui.playback.PlaybackViewModel
-import com.topikvideo.app.ui.playback.VimuContract
+import com.topikvideo.app.ui.playback.PlayerChooserDialog
 import com.topikvideo.app.ui.player.PlayerScreen
 import com.topikvideo.app.ui.search.SearchScreen
 import com.topikvideo.app.service.TorrentForegroundService
 import com.topikvideo.app.ui.settings.SettingsScreen
 import com.topikvideo.app.ui.settings.SettingsViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private object Routes {
     const val HOME = "home"
@@ -68,35 +73,36 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
     val playbackState by playback.state.collectAsStateWithLifecycle()
     var magnetDialog by rememberSaveable { mutableStateOf(false) }
 
-    val vimu = rememberLauncherForActivityResult(VimuContract()) { result ->
+    val externalLauncher = rememberLauncherForActivityResult(ExternalPlayerContract()) { result ->
         AppGraph.sessions.endPlayback(context)
         if (result != null) playback.onExternalResult(result.positionMs, result.durationMs)
     }
+    var chooser by remember { mutableStateOf(false) }
+
+    // Запускает внешний плеер; при неудаче показывает уведомление и возвращает false.
+    fun launchExternal(target: com.topikvideo.app.ui.playback.ActivePlayback): Boolean {
+        val launchable = ExternalPlayerLauncher.buildIntent(context, target) != null
+        if (launchable && runCatching { externalLauncher.launch(target) }.isSuccess) return true
+        Toast.makeText(
+            context,
+            "Не удалось открыть ${PlayerCatalog.displayName(target.player)} — запускаем встроенный плеер",
+            Toast.LENGTH_LONG,
+        ).show()
+        return false
+    }
+
     LaunchedEffect(playbackState) {
         val ready = playbackState as? PlaybackState.Ready ?: return@LaunchedEffect
         playback.consume()
         // Сервис нужен только встроенному движку. Запускаем, пока приложение на переднем
-        // плане: он должен успеть вызвать startForeground() до ухода в фон (запуск Vimu).
+        // плане: он должен успеть вызвать startForeground() до ухода в фон (запуск плеера).
         if (ready.playback.internalEngine) TorrentForegroundService.start(context)
-        // Внешний плеер: заранее проверяем, что интент реально резолвится,
-        // и сообщаем пользователю, если открыть его не удалось.
-        if (ready.playback.player == PlayerType.VIMU) {
-            val launchable = VimuContract.buildLaunchIntent(context, ready.playback) != null
-            if (launchable && runCatching { vimu.launch(ready.playback) }.isSuccess) {
-                return@LaunchedEffect
-            }
-            Toast.makeText(
-                context,
-                if (VimuContract.isInstalled(context)) {
-                    "Vimu не смог открыть этот поток — запускаем встроенный плеер"
-                } else {
-                    "Vimu не установлен — запускаем встроенный плеер"
-                },
-                Toast.LENGTH_LONG,
-            ).show()
+        when {
+            // Плеер ещё не выбран — показываем D-Pad диалог выбора.
+            ready.playback.player == PlayerType.ASK -> chooser = true
+            ready.playback.player == PlayerType.EXOPLAYER -> nav.navigate(Routes.PLAYER)
+            !launchExternal(ready.playback) -> nav.navigate(Routes.PLAYER)
         }
-        // Vimu не установлен или не открылся — показываем встроенный плеер.
-        nav.navigate(Routes.PLAYER)
     }
 
     AppNavHost(nav, playback, onMagnet = { magnetDialog = true })
@@ -127,6 +133,21 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
                 playback.playMagnet(it)
             },
             onDismiss = { magnetDialog = false },
+        )
+    }
+    if (chooser) {
+        PlayerChooserDialog(
+            onConfirm = { type, rememberChoice ->
+                chooser = false
+                if (rememberChoice) {
+                    AppGraph.appScope.launch { AppGraph.settingsRepository.setPreferredPlayer(type) }
+                }
+                val target = playback.resolvePlayer(type)
+                if (target == null || type == PlayerType.EXOPLAYER || !launchExternal(target)) {
+                    nav.navigate(Routes.PLAYER)
+                }
+            },
+            onDismiss = { chooser = false },
         )
     }
     PlaybackOverlay(playbackState, onCancel = playback::cancel, onDismiss = playback::consume)

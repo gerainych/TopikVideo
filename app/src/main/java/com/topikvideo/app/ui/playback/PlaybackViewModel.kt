@@ -157,8 +157,16 @@ class PlaybackViewModel : ViewModel() {
         consume()
     }
 
+    /** Плеер выбран в диалоге: фиксируем выбор в текущем сеансе. */
+    fun resolvePlayer(type: PlayerType): ActivePlayback? {
+        val current = active ?: return null
+        val updated = current.copy(player = type)
+        active = updated
+        return updated
+    }
+
     fun onExternalResult(positionMs: Long, durationMs: Long) {
-        val current = active?.takeIf { it.player == PlayerType.VIMU } ?: return
+        val current = active ?: return
         AppGraph.appScope.launch {
             AppGraph.historyRepository.updateProgress(current.historyKey, positionMs, durationMs)
             current.tmdbId?.let { tmdbId ->

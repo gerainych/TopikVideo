@@ -38,11 +38,14 @@ object NetworkModule {
 
     val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
-            .callTimeout(15, TimeUnit.SECONDS)
+            // Принудительный IPv4-резолвер: на части Android TV IPv6 «висит» до таймаута.
+            .dns(Ipv4Dns())
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
+            // callTimeout не задаём: он ограничивает и чтение тела (загрузку APK).
             .retryOnConnectionFailure(true)
+            .addInterceptor(RetryInterceptor())
             .addInterceptor(loggingInterceptor)
             .build()
     }

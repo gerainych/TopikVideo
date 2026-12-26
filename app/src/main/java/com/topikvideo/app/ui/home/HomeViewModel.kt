@@ -56,6 +56,11 @@ class HomeViewModel : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
+        // Мгновенно показываем последний успешный каталог из локального кэша,
+        // чтобы интерфейс отрисовался даже при обрыве сети.
+        HomeCatalogCache.load(AppGraph.appContext)?.let { cached ->
+            _catalog.value = cached
+        }
         viewModelScope.launch {
             // Каталог стартует ровно один раз при создании ViewModel. Повторный запрос
             // выполняется только при реальном изменении TMDB-настроек или по нажатию
@@ -106,6 +111,7 @@ class HomeViewModel : ViewModel() {
                             popularLoadingMore = false,
                         )
                     }
+                    HomeCatalogCache.save(AppGraph.appContext, _catalog.value)
                 }
                 .onFailure { _catalog.update { it.copy(popularLoadingMore = false) } }
         }
@@ -132,13 +138,20 @@ class HomeViewModel : ViewModel() {
                             freshLoadingMore = false,
                         )
                     }
+                    HomeCatalogCache.save(AppGraph.appContext, _catalog.value)
                 }
                 .onFailure { _catalog.update { it.copy(freshLoadingMore = false) } }
         }
     }
 
     private suspend fun load() {
-        _catalog.value = HomeCatalog()
+        // Не стираем уже показанный (в т.ч. кэшированный) контент: только помечаем загрузку.
+        _catalog.update {
+            it.copy(
+                loading = it.newMovies.isEmpty() && it.newShows.isEmpty() && it.popular.isEmpty(),
+                error = null,
+            )
+        }
         freshPage = 1
         popularPage = 1
         try {
@@ -149,6 +162,7 @@ class HomeViewModel : ViewModel() {
                 val trendingResult = trending.await()
                 val freshPageResult = freshResult.getOrNull()
                 val trendingPageResult = trendingResult.getOrNull()
+                val hasContent = freshPageResult != null || trendingPageResult != null
                 _catalog.value = HomeCatalog(
                     loading = false,
                     error = (freshResult.exceptionOrNull() ?: trendingResult.exceptionOrNull())
@@ -159,6 +173,8 @@ class HomeViewModel : ViewModel() {
                     freshHasMore = freshPageResult?.hasMore == true,
                     popularHasMore = trendingPageResult?.hasMore == true,
                 )
+                // Обновляем кэш только при успешном ответе, чтобы не потерять прошлые данные.
+                if (hasContent) HomeCatalogCache.save(AppGraph.appContext, _catalog.value)
             }
         } catch (error: CancellationException) {
             throw error
@@ -168,7 +184,9 @@ class HomeViewModel : ViewModel() {
     }
 
     private fun showError(error: Exception) {
-        _catalog.value = HomeCatalog(loading = false, error = error.message ?: "Не удалось загрузить каталог")
+        _catalog.update {
+            it.copy(loading = false, error = error.message ?: "Не удалось загрузить каталог")
+        }
     }
 
     private fun interleave(first: List<MediaSummary>, second: List<MediaSummary>): List<MediaSummary> =

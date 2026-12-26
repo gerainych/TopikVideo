@@ -4,11 +4,30 @@ import com.topikvideo.app.BuildConfig
 
 /** Плеер, которым по умолчанию открывается поток. */
 enum class PlayerType {
+    /** Спрашивать каждый раз при первом запуске видео. */
+    ASK,
+
     /** Встроенный Media3 ExoPlayer. */
     EXOPLAYER,
 
     /** Внешний Vimu Player (app.vimu.media) через Intent.ACTION_VIEW. */
     VIMU,
+
+    /** Just (Video) Player (com.brouken.player). */
+    JUST_PLAYER,
+
+    /** Kodi (org.xbmc.kodi). */
+    KODI,
+
+    /** MX Player. */
+    MX_PLAYER,
+
+    /** VLC for Android. */
+    VLC,
+    ;
+
+    /** Внешний плеер (запускается отдельным приложением через Intent). */
+    val isExternal: Boolean get() = this != ASK && this != EXOPLAYER
 }
 
 /** Торрент-движок, который отдаёт поток для воспроизведения. */
@@ -44,13 +63,15 @@ data class AppSettings(
     val tmdbImageUrl: String = "",
     val torznabUrl: String = "",
     val torznabApiKey: String = "",
-    val preferredPlayer: PlayerType = PlayerType.EXOPLAYER,
+    val preferredPlayer: PlayerType = PlayerType.ASK,
     val torrentEngine: TorrentEngineType = TorrentEngineType.EXTERNAL,
     val torrServerUrl: String = DEFAULT_TORRSERVER_URL,
     val torrentSearchMode: TorrentSearchMode = TorrentSearchMode.BUILTIN,
     val interfaceMode: InterfaceMode = InterfaceMode.PERFORMANCE,
     /** Масштаб интерфейса в процентах (100 — как есть). */
     val uiScalePercent: Int = DEFAULT_UI_SCALE,
+    /** Ссылка на APK Vimu Player для установки в обход Play Store (пусто — открыть Play Store). */
+    val vimuApkUrl: String = "",
 ) {
     val isTmdbConfigured: Boolean get() = tmdbApiKey.isNotBlank()
 

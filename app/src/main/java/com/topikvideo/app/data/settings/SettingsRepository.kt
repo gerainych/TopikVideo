@@ -88,6 +88,11 @@ class SettingsRepository(context: Context) {
         edit { prefs -> prefs[Keys.UI_SCALE_PERCENT] = AppSettings.sanitizeUiScale(percent) }
     }
 
+    /** Ссылка на APK Vimu Player (пусто — открывать Play Store). */
+    suspend fun setVimuApkUrl(value: String) {
+        edit { prefs -> prefs[Keys.VIMU_APK_URL] = value.trim() }
+    }
+
     /** Сохраняет все текстовые поля одним атомарным изменением. */
     suspend fun updateTextSettings(
         tmdbApiKey: String,
@@ -131,10 +136,11 @@ class SettingsRepository(context: Context) {
         uiScalePercent = AppSettings.sanitizeUiScale(
             this[Keys.UI_SCALE_PERCENT] ?: AppSettings.DEFAULT_UI_SCALE,
         ),
+        vimuApkUrl = this[Keys.VIMU_APK_URL].orEmpty(),
     )
 
     private fun parsePlayer(raw: String?): PlayerType =
-        PlayerType.entries.firstOrNull { it.name == raw } ?: PlayerType.EXOPLAYER
+        PlayerType.entries.firstOrNull { it.name == raw } ?: PlayerType.ASK
 
     private fun parseEngine(raw: String?): TorrentEngineType =
         TorrentEngineType.entries.firstOrNull { it.name == raw } ?: TorrentEngineType.EXTERNAL
@@ -168,5 +174,6 @@ class SettingsRepository(context: Context) {
         val TORRENT_SEARCH_MODE = stringPreferencesKey("torrent_search_mode")
         val INTERFACE_MODE = stringPreferencesKey("interface_mode")
         val UI_SCALE_PERCENT = intPreferencesKey("ui_scale_percent")
+        val VIMU_APK_URL = stringPreferencesKey("vimu_apk_url")
     }
 }

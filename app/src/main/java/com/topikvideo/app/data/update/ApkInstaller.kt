@@ -10,13 +10,22 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-/** Скачивает APK обновления и запускает системный установщик через FileProvider. */
+/** Скачивает APK и запускает системный установщик через FileProvider. */
 object ApkInstaller {
 
-    /** Скачивает APK в кэш приложения и возвращает файл. */
-    suspend fun download(client: OkHttpClient, context: Context, url: String): File = withContext(Dispatchers.IO) {
+    /**
+     * Скачивает APK в кэш приложения и возвращает файл.
+     * [onProgress] получает процент загрузки (0..100) или -1, если размер неизвестен.
+     */
+    suspend fun download(
+        client: OkHttpClient,
+        context: Context,
+        url: String,
+        fileName: String = "topikvideo-update.apk",
+        onProgress: (Int) -> Unit = {},
+    ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "update").apply { mkdirs() }
-        val target = File(dir, "topikvideo-update.apk")
+        val target = File(dir, fileName)
         if (target.exists()) target.delete()
         val request = Request.Builder()
             .url(url)
@@ -26,8 +35,22 @@ object ApkInstaller {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Не удалось скачать APK (HTTP ${response.code})")
             val body = response.body ?: throw IOException("Пустой ответ при скачивании APK")
-            body.byteStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+            val total = body.contentLength()
+            var read = 0L
+            body.byteStream().use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        read += count
+                        if (total > 0) onProgress(((read * 100) / total).toInt().coerceIn(0, 100))
+                    }
+                }
+            }
         }
+        onProgress(100)
         target
     }
 

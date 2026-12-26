@@ -1,0 +1,137 @@
+package com.topikvideo.app.data.update
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/** Компоненты, которые можно установить прямо из настроек. */
+enum class InstallableComponent(val title: String) {
+    TORRSERVER("TorrServer"),
+    JUST_PLAYER("Just (Video) Player"),
+    KODI("Kodi"),
+    VIMU("Vimu Player"),
+}
+
+/** Ссылка на скачивание APK и имя файла в кэше. */
+data class ComponentDownload(val url: String, val fileName: String)
+
+/**
+ * Установка внешних компонентов из настроек.
+ *
+ * Ссылки на релизы GitHub берутся через прокси-воркер, чтобы обойти блокировки.
+ */
+object ComponentInstaller {
+
+    private const val PROXY = "https://round-mouse-5b42.gerainych.workers.dev"
+    private const val TORRSERVER_REPO = "YouROK/TorrServer"
+    private const val JUST_PLAYER_REPO = "Moneytoo/Player"
+    private const val KODI_MIRROR = "https://mirrors.kodi.tv/releases/android/arm/"
+    private const val VIMU_PACKAGE = "app.vimu.media"
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    /** Установлен ли компонент на устройстве. */
+    fun isInstalled(context: Context, component: InstallableComponent): Boolean {
+        val pkg = when (component) {
+            InstallableComponent.TORRSERVER -> "ru.yourok.torrserver"
+            InstallableComponent.JUST_PLAYER -> "com.brouken.player"
+            InstallableComponent.KODI -> "org.xbmc.kodi"
+            InstallableComponent.VIMU -> VIMU_PACKAGE
+        }
+        return runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+    }
+
+    /** Скачивает и запускает установщик. [onProgress] — проценты (0..100). */
+    suspend fun install(
+        context: Context,
+        client: OkHttpClient,
+        component: InstallableComponent,
+        vimuApkUrl: String = "",
+        onProgress: (Int) -> Unit,
+    ) {
+        val download = when (component) {
+            InstallableComponent.TORRSERVER -> latestGitHubApk(client, TORRSERVER_REPO, ::pickTorrServer)
+            InstallableComponent.JUST_PLAYER -> latestGitHubApk(client, JUST_PLAYER_REPO) { assets ->
+                assets.firstOrNull { it.name.endsWith(".apk", true) }
+            }
+            InstallableComponent.KODI -> resolveKodi(client)
+            InstallableComponent.VIMU -> {
+                if (vimuApkUrl.isNotBlank()) {
+                    ComponentDownload(vimuApkUrl, "vimu.apk")
+                } else {
+                    openStore(context, VIMU_PACKAGE)
+                    return
+                }
+            }
+        }
+        val apk = ApkInstaller.download(client, context, download.url, download.fileName, onProgress)
+        ApkInstaller.install(context, apk)
+    }
+
+    private fun pickTorrServer(assets: List<Asset>): Asset? {
+        val apks = assets.filter { it.name.endsWith(".apk", true) }
+        return apks.firstOrNull { it.name.contains("arm64", true) }
+            ?: apks.firstOrNull { it.name.contains("arm", true) && !it.name.contains("x86", true) }
+            ?: apks.firstOrNull()
+    }
+
+    private suspend fun latestGitHubApk(
+        client: OkHttpClient,
+        repo: String,
+        pick: (List<Asset>) -> Asset?,
+    ): ComponentDownload = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("$PROXY/gh-api/repos/$repo/releases/latest")
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "TopikVideo")
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Релиз не получен (HTTP ${response.code})")
+            val release = json.decodeFromString<GitHubRelease>(response.body?.string().orEmpty())
+            val asset = pick(release.assets) ?: throw IOException("В релизе нет подходящего APK")
+            ComponentDownload(asset.browserDownloadUrl, asset.name.substringAfterLast('/'))
+        }
+    }
+
+    /** Определяет последний APK Kodi для ARM (armv7a) по листингу зеркала. */
+    private suspend fun resolveKodi(client: OkHttpClient): ComponentDownload = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(KODI_MIRROR).header("User-Agent", "TopikVideo").get().build()
+        val html = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Зеркало Kodi недоступно (HTTP ${response.code})")
+            response.body?.string().orEmpty()
+        }
+        val match = KODI_APK.find(html)
+            ?.groupValues
+            ?.getOrNull(0)
+            ?: throw IOException("Не удалось найти APK Kodi")
+        ComponentDownload(KODI_MIRROR + match, match)
+    }
+
+    private fun openStore(context: Context, pkg: String) {
+        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(market) }.onFailure { context.startActivity(web) }
+    }
+
+    private val KODI_APK = Regex("kodi-[0-9][0-9.]*-[A-Za-z]+-armv7a\\.apk")
+
+    @Serializable
+    private data class GitHubRelease(val assets: List<Asset> = emptyList())
+
+    @Serializable
+    private data class Asset(
+        val name: String = "",
+        @SerialName("browser_download_url") val browserDownloadUrl: String = "",
+    )
+}
