@@ -387,5 +387,69 @@ private fun NetworkTab(
                 )
             }
         }
+
+        // Внешние JS-парсеры онлайн-источников (.m3u8 / .mp4).
+        SettingsSection(
+            title = "Внешние JS-парсеры (онлайн)",
+            subtitle = "Плагины ищут прямые онлайн-потоки и показываются в общем списке с бейджем [Онлайн].",
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.jsParsers.isEmpty()) {
+                    Text(
+                        text = "Пока не подключено ни одного JS-парсера.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TopikColors.TextSecondary,
+                    )
+                }
+                state.jsParsers.forEach { parser ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = parser.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = TopikColors.TextPrimary,
+                            )
+                            Text(
+                                text = parser.url,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TopikColors.TextSecondary,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                        TvChip(
+                            text = if (parser.enabled) strings.on else strings.off,
+                            selected = parser.enabled,
+                            onClick = { viewModel.toggleJsParser(parser.id) },
+                        )
+                        TvButton(
+                            text = "Удалить",
+                            onClick = { viewModel.removeJsParser(parser.id) },
+                        )
+                    }
+                }
+                SettingsTextField(
+                    value = state.jsParserUrl,
+                    onValueChange = viewModel::onJsParserUrlChange,
+                    label = "URL JS-плагина",
+                    placeholder = "https://example.com/parser.js",
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+                TvButton(
+                    text = "+ Добавить JS-парсер",
+                    onClick = viewModel::addJsParser,
+                    modifier = Modifier.fillMaxWidth(),
+                    primary = true,
+                )
+            }
+        }
     }
 }

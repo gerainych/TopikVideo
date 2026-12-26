@@ -103,15 +103,18 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
 
             // Одна главная кнопка запуска выше, ниже — полный список найденных раздач (как в v1.1.6).
             val error = state.releasesError
+            val hasTorrents = state.catalog?.isEmpty == false
+            val hasOnline = state.onlineOptions.isNotEmpty()
+            val hasAny = hasTorrents || hasOnline
             when {
-                state.releasesLoading -> item { LoadingView() }
-                error != null -> item {
+                !hasAny && state.releasesLoading -> item { LoadingView() }
+                !hasAny && error != null -> item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         MessageView(error, actionLabel = "Повторить", onAction = viewModel::loadReleases)
                         TvButton("Настройки", onSettings)
                     }
                 }
-                state.catalog?.isEmpty != false -> item { MessageView(emptyReleasesMessage(state.releasesNotice)) }
+                !hasAny -> item { MessageView(emptyReleasesMessage(state.releasesNotice)) }
                 else -> releaseItems(state) { option ->
                     onPlay(
                         PlayRequest(

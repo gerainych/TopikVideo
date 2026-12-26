@@ -38,6 +38,8 @@ class PlaybackStarter(
                     engine.value.addTorrentFile(fetched.file, downloadDir, episode).getOrThrow()
                 }
             }
+            // Онлайн-потоки запускаются напрямую, минуя торрент-движок.
+            is PlaybackSource.Online -> throw DataError.Torznab("Онлайн-поток запускается напрямую")
         }
     }
 
@@ -55,6 +57,8 @@ class PlaybackStarter(
                     external.addTorrentFile(fetched.file, title).getOrThrow()
                         .let { hash -> external.resolveStream(hash, episode).getOrThrow() }
             }
+            // Онлайн-потоки не проходят через TorrServer.
+            is PlaybackSource.Online -> throw DataError.Torznab("Онлайн-поток запускается напрямую")
         }
     }
 

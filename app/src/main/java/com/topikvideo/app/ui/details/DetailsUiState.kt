@@ -5,6 +5,7 @@ import com.topikvideo.app.domain.model.EpisodeRef
 import com.topikvideo.app.domain.model.MediaDetails
 import com.topikvideo.app.domain.model.MediaType
 import com.topikvideo.app.domain.model.ReleaseCatalog
+import com.topikvideo.app.domain.model.ReleaseOption
 
 data class DetailsUiState(
     val details: MediaDetails? = null,
@@ -13,6 +14,8 @@ data class DetailsUiState(
     val episode: Int? = null,
     val episodes: List<Int> = emptyList(),
     val catalog: ReleaseCatalog? = null,
+    /** Прямые онлайн-потоки от внешних JS-парсеров (.m3u8 / .mp4). */
+    val onlineOptions: List<ReleaseOption> = emptyList(),
     val releasesLoading: Boolean = false,
     val releasesError: String? = null,
     /** Диагностика источников, когда раздачи не нашлись из-за ошибок/таймаутов. */

@@ -3,8 +3,10 @@ package com.topikvideo.app.ui.details
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.topikvideo.app.data.history.WatchHistoryEntity
+import com.topikvideo.app.data.online.JsParserPayload
 import com.topikvideo.app.data.settings.Languages
 import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.domain.model.MediaDetails
 import com.topikvideo.app.domain.model.MediaType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,7 @@ class DetailsViewModel(private val type: MediaType, private val id: Int) : ViewM
 
     private var seasonJob: Job? = null
     private var releasesJob: Job? = null
+    private var onlineJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -91,18 +94,47 @@ class DetailsViewModel(private val type: MediaType, private val id: Int) : ViewM
         val details = current.details ?: return
         releasesJob?.cancel()
         _state.update { it.copy(catalog = null, releasesLoading = true, releasesError = null, releasesNotice = null) }
+        // Прямые онлайн-потоки от внешних JS-парсеров ищутся параллельно с торрентами.
+        loadOnline(details, current.season, current.episode)
         releasesJob = viewModelScope.launch {
-            repository.releases(details, current.season, current.episode)
-                .onSuccess { found ->
+            try {
+                // Потоковый агрегатор: снимок приходит, как только ответил первый источник,
+                // остальные раздачи дописываются фоном — кнопка «Смотреть» активна сразу.
+                repository.releaseStream(details, current.season, current.episode).collect { found ->
                     _state.update {
                         it.copy(catalog = found.catalog, releasesLoading = false, releasesNotice = found.notice)
                     }
                 }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(releasesLoading = false, releasesError = error.message ?: "Ошибка поиска")
-                    }
+                _state.update { it.copy(releasesLoading = false) }
+            } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(releasesLoading = false, releasesError = error.message ?: "Ошибка поиска")
                 }
+            }
+        }
+    }
+
+    /** Запускает активные внешние JS-парсеры и добавляет онлайн-потоки в общий список. */
+    private fun loadOnline(details: MediaDetails, season: Int?, episode: Int?) {
+        onlineJob?.cancel()
+        _state.update { it.copy(onlineOptions = emptyList()) }
+        onlineJob = viewModelScope.launch {
+            val configs = runCatching { AppGraph.settingsRepository.settings.first().jsParsers }
+                .getOrDefault(emptyList())
+            if (configs.none { it.enabled && it.url.startsWith("http", ignoreCase = true) }) return@launch
+            val payload = JsParserPayload(
+                tmdbId = details.summary.id,
+                imdbId = details.imdbId,
+                title = details.summary.title,
+                originalTitle = details.summary.originalTitle,
+                year = details.summary.year,
+                season = season,
+                episode = episode,
+            )
+            val streams = AppGraph.onlineStreamRepository.search(configs, payload)
+            _state.update { it.copy(onlineOptions = streams.map(OnlineOptionsMapper::toOption)) }
         }
     }
 }

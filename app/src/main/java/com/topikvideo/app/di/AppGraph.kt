@@ -6,6 +6,7 @@ import coil.Coil
 import com.topikvideo.app.data.history.HistoryDatabase
 import com.topikvideo.app.data.history.HistoryRepository
 import com.topikvideo.app.data.media.MediaRepository
+import com.topikvideo.app.data.online.OnlineStreamRepository
 import com.topikvideo.app.data.playback.ExternalTorrServerClient
 import com.topikvideo.app.data.playback.PlaybackStarter
 import com.topikvideo.app.data.playback.StreamRegistry
@@ -17,7 +18,7 @@ import com.topikvideo.app.data.settings.SettingsRepository
 import com.topikvideo.app.data.tmdb.TmdbClient
 import com.topikvideo.app.data.tmdb.TmdbDataSource
 import com.topikvideo.app.data.tmdb.TmdbDiagnostics
-import com.topikvideo.app.data.torznab.BuiltinTorrentSearchClient
+import com.topikvideo.app.data.torznab.SourceAggregator
 import com.topikvideo.app.data.torznab.TorznabClient
 import com.topikvideo.app.data.trackers.TrackersRepository
 import com.topikvideo.app.stream.LocalStreamServer
@@ -62,6 +63,8 @@ object AppGraph {
     lateinit var mediaRepository: MediaRepository
         private set
     lateinit var playbackStarter: PlaybackStarter
+        private set
+    lateinit var onlineStreamRepository: OnlineStreamRepository
         private set
     lateinit var historyRepository: HistoryRepository
         private set
@@ -115,6 +118,7 @@ object AppGraph {
                 apiServer = { currentSettings().tmdbApiUrl },
             )
             val torrentFetcher = TorrentFileFetcher(NetworkModule.okHttpClient, appContext.cacheDir)
+            val torznabClient = TorznabClient(NetworkModule.okHttpClient, currentSettings)
             mediaRepository = MediaRepository(
                 tmdb = TmdbDataSource(
                     apiProvider = tmdbClient::api,
@@ -124,11 +128,13 @@ object AppGraph {
                     // и региональных подстановок, чтобы поиск всегда шёл по русским названиям.
                     language = { AppLanguage.RUSSIAN.tmdbLanguage },
                 ),
-                torznab = TorznabClient(NetworkModule.okHttpClient, currentSettings),
-                builtinSearch = BuiltinTorrentSearchClient(
+                torznab = torznabClient,
+                aggregator = SourceAggregator(
                     httpClient = NetworkModule.okHttpClient,
                     json = NetworkModule.json,
                     trackers = { trackersRepository.cachedOrDefaults() },
+                    torznab = torznabClient,
+                    settings = currentSettings,
                 ),
                 settings = currentSettings,
             )
@@ -137,6 +143,11 @@ object AppGraph {
                 fetcher = torrentFetcher,
                 downloadDir = downloadDir,
                 external = externalTorrServerClient,
+            )
+            onlineStreamRepository = OnlineStreamRepository(
+                context = appContext,
+                httpClient = NetworkModule.okHttpClient,
+                json = NetworkModule.json,
             )
             historyRepository = HistoryRepository(HistoryDatabase.create(appContext).historyDao())
             initialized = true

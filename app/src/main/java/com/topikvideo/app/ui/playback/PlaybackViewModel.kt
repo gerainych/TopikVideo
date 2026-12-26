@@ -67,12 +67,36 @@ class PlaybackViewModel : ViewModel() {
     }
 
     private suspend fun prepare(request: PlayRequest): ActivePlayback {
+        // Онлайн-поток (.m3u8/.mp4) играется напрямую, минуя торрент-движок.
+        if (request.source is PlaybackSource.Online) return prepareOnline(request)
         val mode = AppGraph.settingsRepository.settings.first().torrentEngine
         return if (mode == TorrentEngineType.EXTERNAL) {
             prepareExternal(request)
         } else {
             prepareInternal(request)
         }
+    }
+
+    /** Прямой онлайн-поток: готовим ссылку без TorrServer и локального сервера. */
+    private suspend fun prepareOnline(request: PlayRequest): ActivePlayback {
+        val online = request.source as PlaybackSource.Online
+        val title = request.media?.title ?: request.title ?: "Онлайн-поток"
+        val historyEntry = request.historyEntry("online-${online.url.hashCode()}", title)
+        val entry = AppGraph.historyRepository.markStarted(historyEntry)
+        val player = request.player ?: AppGraph.settingsRepository.settings.first().preferredPlayer
+        val saved = resumePosition(request, entry.positionMs)
+        return ActivePlayback(
+            url = online.url,
+            title = entry.title,
+            historyKey = entry.key,
+            startPositionMs = request.startPositionMs ?: saved,
+            player = player,
+            internalEngine = false,
+            tmdbId = request.media?.id,
+            mediaType = request.media?.type,
+            season = request.episode?.season ?: 0,
+            episode = request.episode?.episode ?: 0,
+        )
     }
 
     /** Внешний TorrServer: добавляем раздачу и получаем готовую прямую ссылку. */

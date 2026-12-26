@@ -1,12 +1,17 @@
 package com.topikvideo.app.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.topikvideo.app.BuildConfig
+import com.topikvideo.app.R
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.theme.TopikColors
 
@@ -34,6 +40,16 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 modifier = Modifier.widthIn(min = 360.dp, max = 520.dp).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Фирменный TV-баннер ToVi Cinema вверху диалога.
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_banner),
+                    contentDescription = "ToVi Cinema",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                )
                 Text(
                     text = "О программе",
                     style = MaterialTheme.typography.headlineSmall,

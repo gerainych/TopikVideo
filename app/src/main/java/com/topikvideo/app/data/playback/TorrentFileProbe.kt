@@ -45,5 +45,7 @@ class TorrentFileProbe(
             is TorrentFileFetcher.Fetched.Magnet -> external.addMagnet(fetched.source.uri).getOrNull()
             is TorrentFileFetcher.Fetched.TorrentFile -> external.addTorrentFile(fetched.file).getOrNull()
         }
+        // Онлайн-потоки в TorrServer не добавляются.
+        is PlaybackSource.Online -> null
     }
 }

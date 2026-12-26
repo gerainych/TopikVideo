@@ -114,6 +114,11 @@ class SettingsRepository(context: Context) {
         edit { prefs -> prefs[Keys.VIMU_APK_URL] = value.trim() }
     }
 
+    /** Сохраняет список внешних JS-парсеров целиком. */
+    suspend fun updateJsParsers(parsers: List<JsParserConfig>) {
+        edit { prefs -> prefs[Keys.JS_PARSERS] = JsParsersCodec.encode(parsers) }
+    }
+
     /** Сохраняет все текстовые поля одним атомарным изменением. */
     suspend fun updateTextSettings(
         tmdbApiKey: String,
@@ -165,6 +170,7 @@ class SettingsRepository(context: Context) {
         ),
         autoplayNextEpisode = this[Keys.AUTOPLAY_NEXT] ?: true,
         vimuApkUrl = this[Keys.VIMU_APK_URL].orEmpty(),
+        jsParsers = JsParsersCodec.decode(this[Keys.JS_PARSERS]),
     )
 
     private fun parsePlayer(raw: String?): PlayerType =
@@ -207,5 +213,6 @@ class SettingsRepository(context: Context) {
         val REGION_COUNTRY = stringPreferencesKey("region_country")
         val AUTOPLAY_NEXT = booleanPreferencesKey("autoplay_next")
         val VIMU_APK_URL = stringPreferencesKey("vimu_apk_url")
+        val JS_PARSERS = stringPreferencesKey("js_parsers")
     }
 }

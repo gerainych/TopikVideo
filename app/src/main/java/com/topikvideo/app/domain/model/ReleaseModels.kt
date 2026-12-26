@@ -48,7 +48,19 @@ sealed class PlaybackSource {
 
     /** Ссылка индексатора на .torrent (может перенаправлять на magnet). */
     class TorrentUrl(val url: String) : PlaybackSource()
+
+    /** Прямой онлайн-поток (.m3u8/.mp4) от внешнего JS-парсера — минуя TorrServer. */
+    class Online(val url: String, val headers: Map<String, String> = emptyMap()) : PlaybackSource()
 }
+
+/** Прямой онлайн-поток, найденный внешним JS-парсером. */
+data class OnlineStream(
+    val title: String,
+    val quality: String,
+    val voice: String,
+    val url: String,
+    val headers: Map<String, String> = emptyMap(),
+)
 
 /** Вариант просмотра без технических P2P-метрик. */
 class ReleaseOption(
@@ -69,6 +81,8 @@ class ReleaseOption(
     val language: ReleaseLanguage = ReleaseLanguage.UNKNOWN,
     /** Исходное название раздачи с индексатора — показывается в полном списке. */
     val title: String = "",
+    /** true — прямой онлайн-поток от внешнего JS-парсера (бейдж «[Онлайн]»). */
+    val online: Boolean = false,
 ) {
     /** Есть ли в раздаче русская озвучка/студия. */
     val hasRussian: Boolean get() = voiceovers.any { it.isRussian }

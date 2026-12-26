@@ -64,6 +64,18 @@ interface TmdbApi {
         @Query("language") language: String = LANGUAGE,
     ): TmdbDetailsDto
 
+    @GET("movie/{id}/external_ids")
+    suspend fun movieExternalIds(
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String,
+    ): TmdbExternalIdsDto
+
+    @GET("tv/{id}/external_ids")
+    suspend fun showExternalIds(
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String,
+    ): TmdbExternalIdsDto
+
     @GET("tv/{id}/season/{season}")
     suspend fun season(
         @Path("id") id: Int,

@@ -94,9 +94,27 @@ class TmdbDataSource(
 
     suspend fun details(type: MediaType, id: Int): MediaDetails = call { key, imageBase, lang ->
         val api = apiProvider()
-        val dto = if (type == MediaType.MOVIE) api.movie(id, key, language = lang)
-        else api.show(id, key, language = lang)
-        TmdbMapper.details(dto, type, imageBase)
+        // Детали и external_ids запрашиваются параллельно: imdb_id нужен всем модулям
+        // поиска источников (JacRed, Rutor, NNM-Club, Torznab, внешние JS-парсеры).
+        coroutineScope {
+            val details = async {
+                if (type == MediaType.MOVIE) api.movie(id, key, language = lang)
+                else api.show(id, key, language = lang)
+            }
+            val externalIds = async {
+                runCatching { externalImdbId(api, type, id, key) }.getOrNull()
+            }
+            val mapped = TmdbMapper.details(details.await(), type, imageBase)
+            val imdb = externalIds.await() ?: mapped.imdbId
+            if (imdb != null && imdb != mapped.imdbId) mapped.copy(imdbId = imdb) else mapped
+        }
+    }
+
+    /** imdb_id через /movie/{id}/external_ids или /tv/{id}/external_ids. */
+    private suspend fun externalImdbId(api: TmdbApi, type: MediaType, id: Int, key: String): String? {
+        val dto = if (type == MediaType.MOVIE) api.movieExternalIds(id, key)
+        else api.showExternalIds(id, key)
+        return dto.imdbId?.takeIf { it.startsWith("tt") }
     }
 
     suspend fun season(showId: Int, number: Int): SeasonDetails = call { key, imageBase, lang ->

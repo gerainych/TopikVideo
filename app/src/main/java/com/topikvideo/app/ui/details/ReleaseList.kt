@@ -29,10 +29,11 @@ import com.topikvideo.app.ui.theme.tvClickable
  * каждая раздача — отдельная карточка с названием, качеством и озвучкой.
  */
 fun LazyListScope.releaseItems(state: DetailsUiState, onPlay: (ReleaseOption) -> Unit) {
-    val catalog = state.catalog ?: return
-    val options = catalog.groups
-        .flatMap { group -> group.voiceovers.flatMap { it.options } }
-        .distinctBy { it.id }
+    // Онлайн-потоки от JS-парсеров показываются первыми в том же едином списке источников.
+    val torrentOptions = state.catalog?.groups
+        ?.flatMap { group -> group.voiceovers.flatMap { it.options } }
+        .orEmpty()
+    val options = (state.onlineOptions + torrentOptions).distinctBy { it.id }
     if (options.isEmpty()) return
 
     item {
@@ -57,7 +58,10 @@ private fun ReleaseCard(option: ReleaseOption, onPlay: (ReleaseOption) -> Unit) 
             Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .background(ReleaseSpeed.tier(option.seeders, option.sizeBytes).color),
+                .background(
+                    if (option.online) TopikColors.Accent
+                    else ReleaseSpeed.tier(option.seeders, option.sizeBytes).color,
+                ),
         )
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -95,6 +99,7 @@ private fun optionTitle(option: ReleaseOption): String =
         ).joinToString(" · ")
 
 private fun optionDetails(option: ReleaseOption): String = listOfNotNull(
+    "Онлайн".takeIf { option.online },
     option.quality.label,
     "HDR".takeIf { option.hdr },
     "Dolby Vision".takeIf { option.dolbyVision },

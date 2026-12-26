@@ -6,8 +6,8 @@ import com.topikvideo.app.data.release.ReleaseRequest
 import com.topikvideo.app.data.resultOf
 import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.tmdb.TmdbDataSource
-import com.topikvideo.app.data.torznab.BuiltinTorrentSearchClient
-import com.topikvideo.app.data.torznab.SearchOutcome
+import com.topikvideo.app.data.torznab.AggregatorQuery
+import com.topikvideo.app.data.torznab.SourceAggregator
 import com.topikvideo.app.data.torznab.TorznabClient
 import com.topikvideo.app.domain.model.MediaDetails
 import com.topikvideo.app.domain.model.MediaSummary
@@ -17,9 +17,11 @@ import com.topikvideo.app.domain.model.PagedCatalog
 import com.topikvideo.app.domain.model.ReleaseCatalog
 import com.topikvideo.app.domain.model.SeasonDetails
 import com.topikvideo.app.domain.model.TrendingCatalog
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.map
 
 /** Найденный каталог раздач и диагностика источников, которые не ответили. */
 data class ReleaseSearch(
@@ -37,7 +39,7 @@ data class ReleaseSearch(
 class MediaRepository(
     private val tmdb: TmdbDataSource,
     private val torznab: TorznabClient,
-    private val builtinSearch: BuiltinTorrentSearchClient,
+    private val aggregator: SourceAggregator,
     private val settings: suspend () -> AppSettings,
 ) {
 
@@ -74,16 +76,17 @@ class MediaRepository(
         resultOf { tmdb.season(showId, number) }
 
     /**
-     * Раздачи для фильма либо для сезона/серии сериала.
+     * Потоковый поиск раздач для фильма либо сезона/серии сериала.
      *
-     * Как в v1.1.6: поиск по русскому и оригинальному названиям, без языковых фильтров,
-     * региональных ограничений и приоритетов — все найденные раздачи попадают в список.
+     * Возвращает [Flow]: как только первый источник пришёл с результатами — снимок списка
+     * сразу отдаётся в UI, ответы остальных дописываются фоном. Поиск идёт по русскому и
+     * оригинальному названиям, imdb_id и году, без языковых и региональных фильтров.
      */
-    suspend fun releases(
+    fun releaseStream(
         details: MediaDetails,
         season: Int? = null,
         episode: Int? = null,
-    ): Result<ReleaseSearch> = resultOf {
+    ): Flow<ReleaseSearch> = flow {
         val summary = details.summary
         val request = ReleaseRequest(
             titles = listOf(summary.title, summary.originalTitle).filter { it.isNotBlank() }.distinct(),
@@ -93,15 +96,29 @@ class MediaRepository(
             episode = episode,
             totalSeasons = details.seasons.size,
         )
-        val config = settings()
-        val found = if (config.useBuiltinSearch) {
-            searchAllBuiltin(request.titles, summary.type, summary.year)
-        } else {
-            searchAllTorznab(request.titles, summary.type)
+        val query = AggregatorQuery(
+            titles = request.titles,
+            year = summary.year,
+            type = summary.type,
+            imdbId = details.imdbId,
+            season = season,
+            episode = episode,
+        )
+        val stream = aggregator.stream(query).map { found ->
+            ReleaseSearch(
+                catalog = ReleaseGrouper.group(found.items.filter { ReleaseMatcher.matches(it.title, request) }),
+                diagnostics = found.diagnostics,
+            )
         }
-        val catalog = ReleaseGrouper.group(found.items.filter { ReleaseMatcher.matches(it.title, request) })
-        ReleaseSearch(catalog, found.diagnostics)
+        emitAll(stream)
     }
+
+    /** Раздачи для фильма либо для сезона/серии сериала (последний снимок потока). */
+    suspend fun releases(
+        details: MediaDetails,
+        season: Int? = null,
+        episode: Int? = null,
+    ): Result<ReleaseSearch> = resultOf { releaseStream(details, season, episode).last() }
 
     suspend fun detailsWithReleases(
         type: MediaType,
@@ -111,37 +128,5 @@ class MediaRepository(
     ): Result<MediaWithReleases> = resultOf {
         val details = tmdb.details(type, id)
         MediaWithReleases(details, releases(details, season, episode).map { it.catalog })
-    }
-
-    /** Ищет по русскому и оригинальному названию; ошибка — только если не удались все запросы. */
-    private suspend fun searchAllTorznab(queries: List<String>, type: MediaType): SearchOutcome =
-        coroutineScope {
-            val results = queries.map { query ->
-                async { resultOf { torznab.search(query, type) }.map { items -> SearchOutcome(items) } }
-            }.awaitAll()
-            combineOutcomes(results)
-        }
-
-    /** Автономный комбинированный поиск по названию и году через открытые источники. */
-    private suspend fun searchAllBuiltin(
-        queries: List<String>,
-        type: MediaType,
-        year: Int?,
-    ): SearchOutcome = coroutineScope {
-        val results = queries.map { query ->
-            async { resultOf { builtinSearch.search(query, type, year) } }
-        }.awaitAll()
-        combineOutcomes(results)
-    }
-
-    /** Объединяет результаты; ошибка — только если не удался ни один запрос. */
-    private fun combineOutcomes(results: List<Result<SearchOutcome>>): SearchOutcome {
-        if (results.isNotEmpty() && results.all { it.isFailure }) results.first().getOrThrow()
-        return SearchOutcome(
-            items = results.flatMap { it.getOrNull()?.items.orEmpty() }.distinctBy { it.dedupeKey },
-            diagnostics = results.flatMap { result ->
-                result.getOrNull()?.diagnostics ?: listOfNotNull(result.exceptionOrNull()?.message)
-            },
-        )
     }
 }

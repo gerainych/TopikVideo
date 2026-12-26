@@ -15,8 +15,8 @@ android {
         applicationId = "com.topikvideo.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.2.4"
+        versionCode = 14
+        versionName = "1.3.0"
 
         buildConfigField(
             "String",

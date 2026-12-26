@@ -77,6 +77,8 @@ data class AppSettings(
     val autoplayNextEpisode: Boolean = true,
     /** Ссылка на APK Vimu Player для установки в обход Play Store (пусто — открыть Play Store). */
     val vimuApkUrl: String = "",
+    /** Подключённые внешние JS-парсеры онлайн-источников (.m3u8 / .mp4). */
+    val jsParsers: List<JsParserConfig> = emptyList(),
 ) {
     val isTmdbConfigured: Boolean get() = tmdbApiKey.isNotBlank()
 

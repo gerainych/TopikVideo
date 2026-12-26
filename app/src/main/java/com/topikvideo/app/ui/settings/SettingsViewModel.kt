@@ -11,6 +11,7 @@ import com.topikvideo.app.data.report.ErrorReporter
 import com.topikvideo.app.data.settings.AppLanguage
 import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.InterfaceMode
+import com.topikvideo.app.data.settings.JsParserConfig
 import com.topikvideo.app.data.settings.Languages
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.data.settings.SettingsRepository
@@ -60,6 +61,9 @@ data class SettingsUiState(
     val regionCountry: String = "",
     val autoplayNextEpisode: Boolean = true,
     val vimuApkUrl: String = "",
+    /** Подключённые внешние JS-парсеры онлайн-источников. */
+    val jsParsers: List<JsParserConfig> = emptyList(),
+    val jsParserUrl: String = "",
     val isCheckingServer: Boolean = false,
     val loaded: Boolean = false,
     val message: SettingsMessage? = null,
@@ -129,6 +133,7 @@ class SettingsViewModel(
                     regionCountry = settings.regionCountry,
                     autoplayNextEpisode = settings.autoplayNextEpisode,
                     vimuApkUrl = settings.vimuApkUrl,
+                    jsParsers = settings.jsParsers,
                     loaded = true,
                 )
             }
@@ -191,6 +196,47 @@ class SettingsViewModel(
         val clean = value.take(MAX_FIELD_LENGTH)
         _uiState.update { it.copy(vimuApkUrl = clean, message = null) }
         persist { settingsRepository.setVimuApkUrl(clean) }
+    }
+
+    // --- Внешние JS-парсеры онлайн-источников ---
+
+    fun onJsParserUrlChange(value: String) {
+        _uiState.update { it.copy(jsParserUrl = value.take(MAX_FIELD_LENGTH), message = null) }
+    }
+
+    /** Добавляет JS-плагин по введённому URL (имя — домен). */
+    fun addJsParser() {
+        val url = _uiState.value.jsParserUrl.trim()
+        if (!isHttpUrl(url)) {
+            _uiState.update { it.copy(message = SettingsMessage.Error("URL JS-парсера должен начинаться с http:// или https://")) }
+            return
+        }
+        val current = _uiState.value.jsParsers
+        if (current.any { it.url == url }) {
+            _uiState.update { it.copy(message = SettingsMessage.Error("Этот JS-парсер уже добавлен")) }
+            return
+        }
+        val name = runCatching { java.net.URI(url).host }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: "JS-парсер"
+        val updated = current + JsParserConfig(id = url, name = name, url = url, enabled = true)
+        _uiState.update { it.copy(jsParsers = updated, jsParserUrl = "", message = null) }
+        persist { settingsRepository.updateJsParsers(updated) }
+    }
+
+    /** Включает/выключает плагин без удаления. */
+    fun toggleJsParser(id: String) {
+        val updated = _uiState.value.jsParsers.map { parser ->
+            if (parser.id == id) parser.copy(enabled = !parser.enabled) else parser
+        }
+        _uiState.update { it.copy(jsParsers = updated, message = null) }
+        persist { settingsRepository.updateJsParsers(updated) }
+    }
+
+    /** Удаляет плагин из списка. */
+    fun removeJsParser(id: String) {
+        val updated = _uiState.value.jsParsers.filterNot { it.id == id }
+        _uiState.update { it.copy(jsParsers = updated, message = null) }
+        persist { settingsRepository.updateJsParsers(updated) }
     }
 
     private fun persist(block: suspend () -> Unit) {
