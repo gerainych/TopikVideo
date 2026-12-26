@@ -25,6 +25,7 @@ object TmdbMapper {
         year = year(dto.releaseDate ?: dto.firstAirDate),
         rating = rating(dto.voteAverage),
         popularity = dto.popularity ?: 0.0,
+        originalLanguage = dto.originalLanguage,
     )
 
     fun details(dto: TmdbDetailsDto, type: MediaType, imageBase: String): MediaDetails {
@@ -40,6 +41,7 @@ object TmdbMapper {
             releaseDate = dto.releaseDate,
             firstAirDate = dto.firstAirDate,
             voteAverage = dto.voteAverage,
+            originalLanguage = dto.originalLanguage,
         )
         return MediaDetails(
             summary = summary(item, type, imageBase),

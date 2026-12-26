@@ -33,6 +33,15 @@ enum class Voiceover(val label: String) {
     UNKNOWN("Озвучка не указана"),
 }
 
+/** Фактический язык раздачи, определённый по маркерам в названии. */
+enum class ReleaseLanguage(val label: String, val code: String?) {
+    RUSSIAN("Русский", "ru"),
+    UKRAINIAN("Украинский", "uk"),
+    BELARUSIAN("Беларуская", "be"),
+    ENGLISH("Английский", "en"),
+    UNKNOWN("Не указан / оригинал", null),
+}
+
 /** Откуда запускать воспроизведение. Зрителю не показывается. */
 sealed class PlaybackSource {
     class Magnet(val uri: String) : PlaybackSource()
@@ -56,6 +65,8 @@ class ReleaseOption(
     val seeders: Int = 0,
     /** Экранка (CAMRip/TS и т.п.) — не годится для быстрого просмотра. */
     val camrip: Boolean = false,
+    /** Фактический язык раздачи по маркерам названия (для предупреждения о языке). */
+    val language: ReleaseLanguage = ReleaseLanguage.UNKNOWN,
 ) {
     /** Есть ли в раздаче русская озвучка/студия. */
     val hasRussian: Boolean get() = voiceovers.any { it.isRussian }

@@ -3,6 +3,7 @@ package com.topikvideo.app.ui.details
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.topikvideo.app.data.history.WatchHistoryEntity
+import com.topikvideo.app.data.settings.Languages
 import com.topikvideo.app.di.AppGraph
 import com.topikvideo.app.domain.model.MediaType
 import kotlinx.coroutines.Job
@@ -25,6 +26,15 @@ class DetailsViewModel(private val type: MediaType, private val id: Int) : ViewM
     private var releasesJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            AppGraph.settingsRepository.settings.collect { settings ->
+                _state.update {
+                    it.copy(
+                        audioLanguage = Languages.resolveAudioCode(settings.audioLanguage, settings.uiLanguage),
+                    )
+                }
+            }
+        }
         viewModelScope.launch {
             AppGraph.historyRepository.observeWatch(historyKey).collect { entry ->
                 _state.update { it.copy(history = entry) }

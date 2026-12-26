@@ -26,6 +26,7 @@ data class TmdbItemDto(
     @SerialName("first_air_date") val firstAirDate: String? = null,
     @SerialName("vote_average") val voteAverage: Double? = null,
     val popularity: Double? = null,
+    @SerialName("original_language") val originalLanguage: String? = null,
 )
 
 @Serializable
@@ -47,6 +48,7 @@ data class TmdbDetailsDto(
     @SerialName("imdb_id") val imdbId: String? = null,
     @SerialName("external_ids") val externalIds: TmdbExternalIdsDto? = null,
     val seasons: List<TmdbSeasonDto> = emptyList(),
+    @SerialName("original_language") val originalLanguage: String? = null,
 )
 
 @Serializable

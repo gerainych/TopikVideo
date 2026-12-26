@@ -15,6 +15,8 @@ data class MediaSummary(
     val rating: Double?,
     /** Популярность TMDB — для сортировки живых подсказок поиска. */
     val popularity: Double = 0.0,
+    /** Оригинальный язык TMDB (ISO 639-1) — резерв для предупреждения о языке. */
+    val originalLanguage: String? = null,
 )
 
 data class TrendingCatalog(

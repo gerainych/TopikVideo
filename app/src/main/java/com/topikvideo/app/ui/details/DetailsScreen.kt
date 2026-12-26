@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -113,6 +114,12 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
                     }
                 }
             }
+            releaseItems(state) { option ->
+                val summary = state.details?.summary
+                if (summary != null) {
+                    onPlay(PlayRequest(source = option.source, media = summary, episode = state.episodeRef))
+                }
+            }
         }
     }
 }
@@ -122,6 +129,8 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, on
     val media = state.details?.summary ?: return
     val option = state.selection?.option
     val quick = state.catalog?.let(QuickPlaySelector::best)
+    // Единая кнопка запуска: лучшая подобранная раздача (с учётом фильтров), иначе — быстрый выбор.
+    val target = option ?: quick
     val resume = state.resumePositionMs
     val focus = remember { FocusRequester() }
     // Позиция > 1 минуты — предлагаем выбор «продолжить / сначала».
@@ -129,7 +138,7 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, on
     var choiceOption by remember { mutableStateOf<ReleaseOption?>(null) }
     var choicePlayer by remember { mutableStateOf<PlayerType?>(null) }
     // Выключенная кнопка не принимает фокус, поэтому ждём появления вариантов.
-    LaunchedEffect(option != null) { if (option != null) runCatching { focus.requestFocus() } }
+    LaunchedEffect(target != null) { if (target != null) runCatching { focus.requestFocus() } }
 
     fun start(selected: ReleaseOption, player: PlayerType?, fromStart: Boolean) {
         onPlay(
@@ -160,28 +169,28 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, on
         Row(
             modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocusTop() },
             horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             TvButton(
                 text = if (resume > 0) "Продолжить с ${formatTime(resume)}" else "Смотреть",
-                onClick = { play(option, null) },
+                onClick = { play(target, null) },
                 modifier = Modifier.focusRequester(focus),
                 primary = true,
-                enabled = option != null,
+                enabled = target != null,
             )
-            TvButton(
-                text = "Быстрый просмотр",
-                onClick = { play(quick, null) },
-                enabled = quick != null,
-            )
+            val warning = target?.let {
+                LanguageWarning.forOption(it, state.audioLanguage, media.originalLanguage)
+            }
+            if (warning != null) ForeignLanguageBadge(warning)
         }
-        if (option != null) {
+        if (target != null) {
             Text(
                 text = listOfNotNull(
-                    option.quality.label,
-                    "HDR".takeIf { option.hdr },
-                    "Dolby Vision".takeIf { option.dolbyVision },
-                    option.voiceovers.joinToString { it.label },
-                    option.sizeBytes?.let(::formatSize),
+                    target.quality.label,
+                    "HDR".takeIf { target.hdr },
+                    "Dolby Vision".takeIf { target.dolbyVision },
+                    target.voiceovers.joinToString { it.label },
+                    target.sizeBytes?.let(::formatSize),
                 ).joinToString(" · "),
                 color = TopikColors.TextSecondary,
             )

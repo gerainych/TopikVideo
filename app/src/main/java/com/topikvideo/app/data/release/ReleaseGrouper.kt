@@ -60,6 +60,7 @@ object ReleaseGrouper {
             source = source,
             seeders = item.seeders ?: 0,
             camrip = CAMRIP.containsMatchIn(item.title),
+            language = LanguageMarkers.detect(item.title),
         )
         return Candidate(option, item.seeders ?: 0)
     }

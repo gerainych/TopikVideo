@@ -15,13 +15,13 @@ android {
         applicationId = "com.topikvideo.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.2.0"
+        versionCode = 10
+        versionName = "1.2.1"
 
         buildConfigField(
             "String",
             "BUILD_DATE",
-            "\"26.12.2026\"",
+            "\"27.12.2026\"",
         )
 
         buildConfigField(

@@ -19,6 +19,8 @@ data class DetailsUiState(
     val releasesNotice: String? = null,
     val filter: ReleaseFilterState = ReleaseFilterState(),
     val history: WatchHistoryEntity? = null,
+    /** Выбранный язык озвучки (ISO 639-1) — для предупреждения о языке раздачи. */
+    val audioLanguage: String = "ru",
 ) {
     val isShow: Boolean get() = details?.summary?.type == MediaType.TV
 
