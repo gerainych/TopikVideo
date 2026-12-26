@@ -19,10 +19,10 @@ class ExternalPlayerContract : ActivityResultContract<ActivePlayback, ExternalRe
 
     override fun parseResult(resultCode: Int, intent: Intent?): ExternalResult? {
         val extras = intent?.extras ?: return null
-        // Разные плееры кладут позицию в "position", "end_by" или "start_from" (Int/Long).
+        // Разные плееры кладут позицию в "position", "last_position" или "time" (Int/Long).
         val position = extras.numberOf("position")
-            ?: extras.numberOf("end_by")
-            ?: extras.numberOf("start_from")
+            ?: extras.numberOf("last_position")
+            ?: extras.numberOf("time")
             ?: return null
         val duration = extras.numberOf("duration") ?: 0L
         return ExternalResult(position, duration)

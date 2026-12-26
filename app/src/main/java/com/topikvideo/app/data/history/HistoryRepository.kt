@@ -61,7 +61,11 @@ class HistoryRepository(private val dao: HistoryDao) {
     suspend fun addSearch(query: String) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
-        guarded(Unit) { dao.upsertSearch(SearchHistoryEntity(trimmed, System.currentTimeMillis())) }
+        guarded(Unit) {
+            dao.upsertSearch(SearchHistoryEntity(trimmed, System.currentTimeMillis()))
+            // Держим только 15 последних уникальных запросов.
+            dao.trimSearch()
+        }
     }
 
     suspend fun clearSearch() = guarded(Unit) { dao.clearSearch() }

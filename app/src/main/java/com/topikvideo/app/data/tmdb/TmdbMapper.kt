@@ -24,6 +24,7 @@ object TmdbMapper {
         backdropUrl = image(imageBase, dto.backdropPath, BACKDROP),
         year = year(dto.releaseDate ?: dto.firstAirDate),
         rating = rating(dto.voteAverage),
+        popularity = dto.popularity ?: 0.0,
     )
 
     fun details(dto: TmdbDetailsDto, type: MediaType, imageBase: String): MediaDetails {

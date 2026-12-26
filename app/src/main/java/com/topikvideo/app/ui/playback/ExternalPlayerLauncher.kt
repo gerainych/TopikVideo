@@ -45,17 +45,24 @@ object ExternalPlayerLauncher {
         val uri = Uri.parse(playback.url)
         val positionMs = playback.startPositionMs.coerceAtLeast(0L).toInt()
         val intent = Intent(Intent.ACTION_VIEW)
-            .putExtra("position", positionMs)
-            .putExtra("start_from", positionMs)
-            .putExtra("forcename", playback.title)
         when (playback.player) {
-            PlayerType.VIMU -> intent.putExtra("forcedirect", true)
+            // Vimu API: только forcename и (при продолжении) position — без forcedirect/start_from.
+            PlayerType.VIMU -> {
+                intent.putExtra("forcename", playback.title)
+                if (positionMs > 0) intent.putExtra("position", positionMs)
+            }
+            // Just Player и MX Player умеют возвращать новую позицию при закрытии.
+            PlayerType.JUST_PLAYER, PlayerType.MX_PLAYER -> {
+                intent.putExtra("position", positionMs)
+                intent.putExtra("return_result", true)
+            }
             PlayerType.KODI -> {
                 // Kodi ожидает позицию и заголовок как extras поверх URI.
+                intent.putExtra("position", positionMs)
                 intent.putExtra("title", playback.title)
                 intent.putExtra("from_start", false)
             }
-            else -> Unit
+            else -> if (positionMs > 0) intent.putExtra("position", positionMs)
         }
         if (type == null) intent.setData(uri) else intent.setDataAndType(uri, type)
         pkg?.let(intent::setPackage)

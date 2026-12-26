@@ -53,6 +53,21 @@ class MediaRepository(
 
     suspend fun search(query: String): Result<List<MediaSummary>> = resultOf { tmdb.search(query) }
 
+    /**
+     * Живые подсказки поиска: результаты /search/multi, отсортированные по точному
+     * совпадению названия, затем по популярности.
+     */
+    suspend fun preview(query: String): Result<List<MediaSummary>> = resultOf {
+        tmdb.search(query).sortedWith(previewOrder(query))
+    }
+
+    private fun previewOrder(query: String): Comparator<MediaSummary> {
+        val needle = query.trim().lowercase()
+        return compareByDescending<MediaSummary> {
+            it.title.trim().lowercase() == needle || it.originalTitle.trim().lowercase() == needle
+        }.thenByDescending { it.popularity }
+    }
+
     suspend fun details(type: MediaType, id: Int): Result<MediaDetails> = resultOf { tmdb.details(type, id) }
 
     suspend fun season(showId: Int, number: Int): Result<SeasonDetails> =

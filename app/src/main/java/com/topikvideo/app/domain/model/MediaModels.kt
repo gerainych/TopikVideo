@@ -13,6 +13,8 @@ data class MediaSummary(
     val backdropUrl: String?,
     val year: Int?,
     val rating: Double?,
+    /** Популярность TMDB — для сортировки живых подсказок поиска. */
+    val popularity: Double = 0.0,
 )
 
 data class TrendingCatalog(

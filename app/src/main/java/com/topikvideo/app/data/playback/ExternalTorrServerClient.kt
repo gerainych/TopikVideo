@@ -30,7 +30,7 @@ import okhttp3.Response
  *
  * Заменяет встроенный libtorrent4j на уже запущенный TorrServer:
  * - [echo] — проверка доступности сервера (GET /echo);
- * - [addMagnet] / [addTorrentFile] — добавление раздачи (POST /torrents, action=add, save_to_db=false);
+ * - [addMagnet] / [addTorrentFile] — добавление раздачи (POST /torrents, action=add, save_to_db=true);
  * - [resolveStream] — метаданные (POST /torrents, action=get), выбор видеофайла и ссылка
  *   /stream?link=<hash>&index=<id>&play;
  * - [remove] — очистка раздачи (POST /torrents, action=drop + action=rem).
@@ -60,7 +60,7 @@ class ExternalTorrServerClient(
         }
     }
 
-    /** Добавляет magnet-ссылку: POST /torrents {"action":"add","link":…,"title":…,"save_to_db":false}. */
+    /** Добавляет magnet-ссылку: POST /torrents {"action":"add","link":…,"title":…,"save_to_db":true}. */
     suspend fun addMagnet(magnet: String, title: String? = null): Result<String> = withContext(Dispatchers.IO) {
         resultOf {
             addBody(
@@ -68,7 +68,7 @@ class ExternalTorrServerClient(
                     put("action", "add")
                     put("link", magnet.trim())
                     title?.takeIf { it.isNotBlank() }?.let { put("title", it) }
-                    put("save_to_db", false)
+                    put("save_to_db", true)
                 },
             )
         }
@@ -83,7 +83,7 @@ class ExternalTorrServerClient(
                     put("action", "add")
                     put("data", encoded)
                     title?.takeIf { it.isNotBlank() }?.let { put("title", it) }
-                    put("save_to_db", false)
+                    put("save_to_db", true)
                 },
             )
         }

@@ -62,6 +62,7 @@ data class SettingsUiState(
     val updateMessage: String? = null,
     val updateFailed: Boolean = false,
     val aboutVisible: Boolean = false,
+    val supportVisible: Boolean = false,
     /** Установленные на устройстве внешние плееры. */
     val installedPlayers: List<PlayerType> = emptyList(),
     /** Статус установки компонентов: true — установлен. */
@@ -436,6 +437,10 @@ class SettingsViewModel(
     fun openAbout() = _uiState.update { it.copy(aboutVisible = true) }
 
     fun closeAbout() = _uiState.update { it.copy(aboutVisible = false) }
+
+    fun openSupport() = _uiState.update { it.copy(supportVisible = true) }
+
+    fun closeSupport() = _uiState.update { it.copy(supportVisible = false) }
 
     private fun setUpdateMessage(text: String, failed: Boolean) {
         _uiState.update { it.copy(updateMessage = text, updateFailed = failed) }

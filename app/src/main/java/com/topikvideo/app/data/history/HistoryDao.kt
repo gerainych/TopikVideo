@@ -29,11 +29,17 @@ interface HistoryDao {
     @Query("DELETE FROM watch_history WHERE `key` = :key")
     suspend fun deleteWatch(key: String)
 
-    @Query("SELECT `query` FROM search_history ORDER BY updatedAt DESC LIMIT 20")
+    @Query("SELECT `query` FROM search_history ORDER BY updatedAt DESC LIMIT 15")
     fun searchHistory(): Flow<List<String>>
 
     @Upsert
     suspend fun upsertSearch(entry: SearchHistoryEntity)
+
+    @Query(
+        "DELETE FROM search_history WHERE `query` NOT IN " +
+            "(SELECT `query` FROM search_history ORDER BY updatedAt DESC LIMIT 15)",
+    )
+    suspend fun trimSearch()
 
     @Query("DELETE FROM search_history")
     suspend fun clearSearch()

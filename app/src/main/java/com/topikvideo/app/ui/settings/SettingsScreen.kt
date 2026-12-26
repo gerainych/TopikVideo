@@ -269,7 +269,19 @@ fun SettingsScreen(
                     title = "О программе",
                     subtitle = "Сведения о приложении, версии и лицензиях.",
                 ) {
-                    TvButton(text = "О программе", onClick = viewModel::openAbout)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TvButton(
+                            text = "Поддержать проект и автора",
+                            onClick = viewModel::openSupport,
+                            modifier = Modifier.fillMaxWidth(),
+                            primary = true,
+                        )
+                        TvButton(
+                            text = "О программе",
+                            onClick = viewModel::openAbout,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(28.dp))
@@ -293,5 +305,8 @@ fun SettingsScreen(
 
     if (state.aboutVisible) {
         AboutDialog(onDismiss = viewModel::closeAbout)
+    }
+    if (state.supportVisible) {
+        SupportDialog(onDismiss = viewModel::closeSupport)
     }
 }
