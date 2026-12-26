@@ -12,6 +12,11 @@ object ReleaseGrouper {
 
     private class Candidate(val option: ReleaseOption, val seeders: Int)
 
+    /** Экранки и «сырые» копии — не подходят для быстрого просмотра в 1080p. */
+    private val CAMRIP = tokenRegex(
+        "CAM[ ._-]?Rip|TS|TELESYNC|HDTS|TC|TELECINE|HDCAM|DVB[ ._-]?Rip",
+    )
+
     fun group(items: List<TorznabItem>): ReleaseCatalog {
         val candidates = items
             // Раздачи без источников никогда не запустятся.
@@ -53,6 +58,8 @@ object ReleaseGrouper {
             sizeBytes = item.sizeBytes,
             isSeasonPack = isPack,
             source = source,
+            seeders = item.seeders ?: 0,
+            camrip = CAMRIP.containsMatchIn(item.title),
         )
         return Candidate(option, item.seeders ?: 0)
     }

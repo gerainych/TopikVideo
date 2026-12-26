@@ -1,6 +1,7 @@
 package com.topikvideo.app.ui.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,6 +92,8 @@ fun DetailsHeader(details: MediaDetails) {
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = if (narrow) 8 else 7,
                 overflow = TextOverflow.Ellipsis,
+                // Аннотация фокусируема: пультом можно прокрутить её к себе и прочитать.
+                modifier = Modifier.focusable(),
             )
         }
     }

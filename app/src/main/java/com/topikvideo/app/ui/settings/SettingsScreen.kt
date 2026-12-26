@@ -68,6 +68,44 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(28.dp))
 
+                // В самом верху — обновление и отчёт, отдельными полноширинными строками.
+                SettingsSection(
+                    title = "Обновления и отчёт",
+                    subtitle = "Проверка новой версии и отправка отчёта разработчику.",
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TvButton(
+                            text = if (state.checkingUpdate) "Проверка…" else "Проверить обновления",
+                            enabled = !state.checkingUpdate,
+                            onClick = viewModel::checkForUpdate,
+                            modifier = Modifier.fillMaxWidth(),
+                            primary = true,
+                        )
+                        TvButton(
+                            text = if (state.sendingReport) "Отправка…" else "Отправить отчёт разработчику",
+                            enabled = !state.sendingReport,
+                            onClick = viewModel::sendReport,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        state.updateMessage?.let { message ->
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (state.updateFailed) TopikColors.Error else TopikColors.Success,
+                            )
+                        }
+                        state.reportMessage?.let { message ->
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (message.startsWith("Отчёт")) TopikColors.Success else TopikColors.Error,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+
                 // В самом верху — два главных переключателя.
                 InterfaceModeSection(state.interfaceMode, viewModel::selectInterfaceMode)
                 Spacer(Modifier.height(20.dp))
@@ -228,41 +266,10 @@ fun SettingsScreen(
                 Spacer(Modifier.height(20.dp))
 
                 SettingsSection(
-                    title = "Обновления и информация",
-                    subtitle = "Проверка новой версии через GitHub Releases, отчёт разработчику и сведения о приложении.",
+                    title = "О программе",
+                    subtitle = "Сведения о приложении, версии и лицензиях.",
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        TvButton(
-                            text = if (state.checkingUpdate) "Проверка…" else "Обновить",
-                            enabled = !state.checkingUpdate,
-                            onClick = viewModel::checkForUpdate,
-                        )
-                        TvButton(text = "О программе", onClick = viewModel::openAbout)
-                        TvButton(
-                            text = if (state.sendingReport) "Отправка…" else "Отправить отчёт разработчику",
-                            enabled = !state.sendingReport,
-                            onClick = viewModel::sendReport,
-                        )
-                    }
-                    state.updateMessage?.let { message ->
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (state.updateFailed) TopikColors.Error else TopikColors.Success,
-                        )
-                    }
-                    state.reportMessage?.let { message ->
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (message.startsWith("Отчёт")) TopikColors.Success else TopikColors.Error,
-                        )
-                    }
+                    TvButton(text = "О программе", onClick = viewModel::openAbout)
                 }
 
                 Spacer(Modifier.height(28.dp))

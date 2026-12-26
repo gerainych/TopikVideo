@@ -31,6 +31,8 @@
         <package android:name="com.mxtech.videoplayer.pro" />
         <package android:name="org.videolan.vlc" />
         <package android:name="ru.yourok.torrserver" />
+        <package android:name="ru.yourok.torrserve" />
+        <package android:name="ru.yourok.torrserve.matriX" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="video/*" />

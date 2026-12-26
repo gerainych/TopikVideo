@@ -171,7 +171,7 @@ class SettingsViewModel(
         _uiState.update { it.copy(installingComponent = component, installProgress = 0, installMessage = null) }
         viewModelScope.launch {
             try {
-                ComponentInstaller.install(
+                val started = ComponentInstaller.install(
                     context = AppGraph.appContext,
                     client = NetworkModule.okHttpClient,
                     component = component,
@@ -182,7 +182,11 @@ class SettingsViewModel(
                     it.copy(
                         installingComponent = null,
                         installProgress = 0,
-                        installMessage = "Подтвердите установку ${component.title}",
+                        installMessage = if (started) {
+                            "Подтвердите установку ${component.title}"
+                        } else {
+                            "Разрешите установку из неизвестных источников и повторите"
+                        },
                     )
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
@@ -407,9 +411,13 @@ class SettingsViewModel(
                         } else {
                             setUpdateMessage("Найдена версия ${status.version}. Загрузка…", failed = false)
                             val apk = ApkInstaller.download(NetworkModule.okHttpClient, AppGraph.appContext, apkUrl)
-                            ApkInstaller.install(AppGraph.appContext, apk)
+                            val started = ApkInstaller.install(AppGraph.appContext, apk)
                             setUpdateMessage(
-                                "Версия ${status.version} загружена — подтвердите установку",
+                                if (started) {
+                                    "Версия ${status.version} загружена — подтвердите установку"
+                                } else {
+                                    "Разрешите установку из неизвестных источников и повторите"
+                                },
                                 failed = false,
                             )
                         }

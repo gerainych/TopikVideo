@@ -30,7 +30,6 @@ data class ComponentDownload(val url: String, val fileName: String)
  */
 object ComponentInstaller {
 
-    private const val PROXY = "https://round-mouse-5b42.gerainych.workers.dev"
     private const val TORRSERVER_REPO = "YouROK/TorrServer"
     private const val JUST_PLAYER_REPO = "Moneytoo/Player"
     private const val KODI_MIRROR = "https://mirrors.kodi.tv/releases/android/arm/"
@@ -49,14 +48,15 @@ object ComponentInstaller {
         return runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
     }
 
-    /** Скачивает и запускает установщик. [onProgress] — проценты (0..100). */
+    /** Скачивает и запускает установщик. [onProgress] — проценты (0..100).
+     *  @return true, если системный установщик открыт; false — нужно разрешение на установку. */
     suspend fun install(
         context: Context,
         client: OkHttpClient,
         component: InstallableComponent,
         vimuApkUrl: String = "",
         onProgress: (Int) -> Unit,
-    ) {
+    ): Boolean {
         val download = when (component) {
             InstallableComponent.TORRSERVER -> latestGitHubApk(client, TORRSERVER_REPO, ::pickTorrServer)
             InstallableComponent.JUST_PLAYER -> latestGitHubApk(client, JUST_PLAYER_REPO) { assets ->
@@ -68,12 +68,12 @@ object ComponentInstaller {
                     ComponentDownload(vimuApkUrl, "vimu.apk")
                 } else {
                     openStore(context, VIMU_PACKAGE)
-                    return
+                    return true
                 }
             }
         }
         val apk = ApkInstaller.download(client, context, download.url, download.fileName, onProgress)
-        ApkInstaller.install(context, apk)
+        return ApkInstaller.install(context, apk)
     }
 
     private fun pickTorrServer(assets: List<Asset>): Asset? {
@@ -89,7 +89,7 @@ object ComponentInstaller {
         pick: (List<Asset>) -> Asset?,
     ): ComponentDownload = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("$PROXY/gh-api/repos/$repo/releases/latest")
+            .url(GitHubProxy.api("repos/$repo/releases/latest"))
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "TopikVideo")
             .get()
@@ -98,7 +98,7 @@ object ComponentInstaller {
             if (!response.isSuccessful) throw IOException("Релиз не получен (HTTP ${response.code})")
             val release = json.decodeFromString<GitHubRelease>(response.body?.string().orEmpty())
             val asset = pick(release.assets) ?: throw IOException("В релизе нет подходящего APK")
-            ComponentDownload(asset.browserDownloadUrl, asset.name.substringAfterLast('/'))
+            ComponentDownload(GitHubProxy.download(asset.browserDownloadUrl), asset.name.substringAfterLast('/'))
         }
     }
 

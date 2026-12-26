@@ -52,7 +52,17 @@ class ReleaseOption(
     /** true — раздача содержит несколько серий (сезон или его часть). */
     val isSeasonPack: Boolean,
     val source: PlaybackSource,
-)
+    /** Количество сидов на момент поиска — для «Быстрого просмотра». */
+    val seeders: Int = 0,
+    /** Экранка (CAMRip/TS и т.п.) — не годится для быстрого просмотра. */
+    val camrip: Boolean = false,
+) {
+    /** Есть ли в раздаче русская озвучка/студия. */
+    val hasRussian: Boolean get() = voiceovers.any { it.isRussian }
+}
+
+/** Русская озвучка/студия; оригинал без перевода русским не считается. */
+val Voiceover.isRussian: Boolean get() = this != Voiceover.ORIGINAL
 
 data class VoiceoverGroup(val voiceover: Voiceover, val options: List<ReleaseOption>)
 

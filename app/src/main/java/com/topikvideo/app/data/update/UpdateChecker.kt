@@ -20,12 +20,13 @@ import okhttp3.Request
 object UpdateChecker {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    private const val GITHUB_API = "https://api.github.com/repos"
+    /** Репозиторий обновлений зафиксирован, чтобы запрос всегда шёл через воркер. */
+    private const val UPDATE_REPO = "gerainych/TopikVideo"
 
     suspend fun check(client: OkHttpClient): UpdateStatus = withContext(Dispatchers.IO) {
-        val repo = repositoryPath() ?: return@withContext UpdateStatus.NotConfigured
+        val repo = repositoryPath() ?: UPDATE_REPO
         val request = Request.Builder()
-            .url("$GITHUB_API/$repo/releases/latest")
+            .url(GitHubProxy.api("repos/$repo/releases/latest"))
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "TopikVideo")
             .get()
@@ -40,6 +41,7 @@ object UpdateChecker {
                     .firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                     ?.browserDownloadUrl
                     ?.takeIf { it.isNotBlank() }
+                    ?.let(GitHubProxy::download)
                 UpdateStatus.Available(remote, apk)
             } else {
                 UpdateStatus.UpToDate(current)

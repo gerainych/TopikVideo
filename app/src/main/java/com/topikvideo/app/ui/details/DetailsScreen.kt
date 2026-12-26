@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -15,13 +14,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.topikvideo.app.data.settings.PlayerType
+import com.topikvideo.app.domain.model.ReleaseOption
 import com.topikvideo.app.ui.components.LoadingView
 import com.topikvideo.app.ui.components.MessageView
 import com.topikvideo.app.ui.components.TvButton
@@ -30,6 +32,7 @@ import com.topikvideo.app.ui.components.formatTime
 import com.topikvideo.app.ui.playback.PlayRequest
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.screenPadding
+import kotlinx.coroutines.launch
 
 @Composable
 fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, onSettings: () -> Unit) {
@@ -47,6 +50,11 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
     }
 
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // При открытии карточки всегда показываем постер, аннотацию и верхние кнопки.
+    LaunchedEffect(Unit) { runCatching { listState.scrollToItem(0) } }
+    val scrollToTop: () -> Unit = { scope.launch { runCatching { listState.animateScrollToItem(0) } } }
+
     Box(Modifier.fillMaxSize()) {
         Backdrop(details.summary.backdropUrl, details.summary.posterUrl)
         // Единый LazyColumn: при возврате фокуса пультом вверх экран прокручивается
@@ -58,7 +66,7 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { DetailsHeader(details) }
-            item { PlayButtons(state, onPlay) }
+            item { PlayButtons(state, onPlay, onFocusTop = scrollToTop) }
             item { EpisodePicker(state, { viewModel.selectSeason(it) }, viewModel::selectEpisode) }
             item {
                 val selection = state.selection
@@ -80,19 +88,20 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
 }
 
 @Composable
-private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit) {
+private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, onFocusTop: () -> Unit) {
     val media = state.details?.summary ?: return
     val option = state.selection?.option
+    val quick = state.catalog?.let(QuickPlaySelector::best)
     val resume = state.resumePositionMs
     val focus = remember { FocusRequester() }
     // Позиция > 1 минуты — предлагаем выбор «продолжить / сначала».
     var resumeChoice by remember { mutableStateOf(false) }
+    var choiceOption by remember { mutableStateOf<ReleaseOption?>(null) }
     var choicePlayer by remember { mutableStateOf<PlayerType?>(null) }
     // Выключенная кнопка не принимает фокус, поэтому ждём появления вариантов.
     LaunchedEffect(option != null) { if (option != null) runCatching { focus.requestFocus() } }
 
-    fun start(player: PlayerType?, fromStart: Boolean) {
-        val selected = option ?: return
+    fun start(selected: ReleaseOption, player: PlayerType?, fromStart: Boolean) {
         onPlay(
             PlayRequest(
                 source = selected.source,
@@ -104,26 +113,36 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit) {
         )
     }
 
-    fun play(player: PlayerType?) {
-        if (option == null) return
+    fun play(selected: ReleaseOption?, player: PlayerType?) {
+        if (selected == null) return
         if (resume > RESUME_CHOICE_THRESHOLD_MS) {
+            choiceOption = selected
             choicePlayer = player
             resumeChoice = true
         } else {
-            start(player, fromStart = false)
+            start(selected, player, fromStart = false)
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Фокус пультом на верхние кнопки прокручивает список в самый верх,
+        // чтобы аннотация и постер снова были полностью видны.
+        Row(
+            modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocusTop() },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             TvButton(
                 text = if (resume > 0) "Продолжить с ${formatTime(resume)}" else "Смотреть",
-                onClick = { play(null) },
+                onClick = { play(option, null) },
                 modifier = Modifier.focusRequester(focus),
                 primary = true,
                 enabled = option != null,
             )
-            TvButton("Открыть в Vimu", { play(PlayerType.VIMU) }, enabled = option != null)
+            TvButton(
+                text = "Быстрый просмотр",
+                onClick = { play(quick, null) },
+                enabled = quick != null,
+            )
         }
         if (option != null) {
             Text(
@@ -144,11 +163,11 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit) {
             positionMs = resume,
             onContinue = {
                 resumeChoice = false
-                start(choicePlayer, fromStart = false)
+                choiceOption?.let { start(it, choicePlayer, fromStart = false) }
             },
             onStartOver = {
                 resumeChoice = false
-                start(choicePlayer, fromStart = true)
+                choiceOption?.let { start(it, choicePlayer, fromStart = true) }
             },
             onDismiss = { resumeChoice = false },
         )
