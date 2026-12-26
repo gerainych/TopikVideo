@@ -10,7 +10,7 @@ enum class SpeedTier(val color: Color) {
     FAST(Color(0xFF4CAF50)),
     MEDIUM(Color(0xFFFFC107)),
     SLOW(Color(0xFFF44336)),
-    DEAD(Color(0xFF9E9E9E)),
+    DEAD(Color(0xFF757575)),
 }
 
 /** Оценка раздачи по количеству сидов и весу файла. */

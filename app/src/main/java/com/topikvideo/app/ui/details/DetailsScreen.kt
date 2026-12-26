@@ -100,7 +100,6 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
             item { PlayButtons(state, onPlay, onFocusTop = scrollToTop) }
             item { EpisodePicker(state, { viewModel.selectSeason(it) }, viewModel::selectEpisode) }
             item {
-                val selection = state.selection
                 val error = state.releasesError
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when {
@@ -109,15 +108,17 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
                             MessageView(error, actionLabel = "Повторить", onAction = viewModel::loadReleases)
                             TvButton("Настройки", onSettings)
                         }
-                        selection?.option == null -> MessageView(emptyReleasesMessage(state.releasesNotice))
-                        else -> ReleaseChips(selection, viewModel::setFilter)
+                        state.catalog?.isEmpty != false -> MessageView(emptyReleasesMessage(state.releasesNotice))
+                        else -> {
+                            // Чистый выбор качества: без названий трекеров и сырых заголовков раздач.
+                            val summary = state.details?.summary
+                            QualityCardRow(QualityCards.cards(state.catalog)) { option ->
+                                if (summary != null) {
+                                    onPlay(PlayRequest(source = option.source, media = summary, episode = state.episodeRef))
+                                }
+                            }
+                        }
                     }
-                }
-            }
-            releaseItems(state) { option ->
-                val summary = state.details?.summary
-                if (summary != null) {
-                    onPlay(PlayRequest(source = option.source, media = summary, episode = state.episodeRef))
                 }
             }
         }
@@ -127,10 +128,10 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
 @Composable
 private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, onFocusTop: () -> Unit) {
     val media = state.details?.summary ?: return
-    val option = state.selection?.option
     val quick = state.catalog?.let(QuickPlaySelector::best)
-    // Единая кнопка запуска: лучшая подобранная раздача (с учётом фильтров), иначе — быстрый выбор.
-    val target = option ?: quick
+    // Единая кнопка запуска: лучший вариант по умолчанию (1080p + русская озвучка),
+    // иначе — подобранная раздача с учётом фильтров.
+    val target = quick ?: state.selection?.option
     val resume = state.resumePositionMs
     val focus = remember { FocusRequester() }
     // Позиция > 1 минуты — предлагаем выбор «продолжить / сначала».
@@ -178,9 +179,7 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, on
                 primary = true,
                 enabled = target != null,
             )
-            val warning = target?.let {
-                LanguageWarning.forOption(it, state.audioLanguage, media.originalLanguage)
-            }
+            val warning = LanguageWarning.forCatalog(state.catalog, state.audioLanguage, media.originalLanguage)
             if (warning != null) ForeignLanguageBadge(warning)
         }
         if (target != null) {

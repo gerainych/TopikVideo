@@ -69,6 +69,12 @@ data class SettingsUiState(
     val checkingUpdate: Boolean = false,
     val updateMessage: String? = null,
     val updateFailed: Boolean = false,
+    /** Откат к предыдущей версии. */
+    val rollbackChecking: Boolean = false,
+    val rollbackVisible: Boolean = false,
+    val rollbackVersion: String? = null,
+    val rollbackApkUrl: String? = null,
+    val rollingBack: Boolean = false,
     val aboutVisible: Boolean = false,
     val supportVisible: Boolean = false,
     /** Установленные на устройстве внешние плееры. */
@@ -384,6 +390,77 @@ class SettingsViewModel(
                 setUpdateMessage(error.message ?: "Не удалось проверить обновления", failed = true)
             } finally {
                 _uiState.update { it.copy(checkingUpdate = false) }
+            }
+        }
+    }
+
+    /** Ищет предыдущий релиз и открывает диалог подтверждения отката. */
+    fun requestRollback() {
+        if (_uiState.value.rollbackChecking || _uiState.value.rollingBack) return
+        _uiState.update { it.copy(rollbackChecking = true, updateMessage = null, updateFailed = false) }
+        viewModelScope.launch {
+            try {
+                val release = UpdateChecker.previousRelease(
+                    NetworkModule.okHttpClient,
+                    com.topikvideo.app.BuildConfig.VERSION_NAME,
+                )
+                if (release == null) {
+                    setUpdateMessage("Предыдущие версии не найдены", failed = true)
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            rollbackVisible = true,
+                            rollbackVersion = release.version,
+                            rollbackApkUrl = release.apkUrl,
+                        )
+                    }
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                setUpdateMessage(error.message ?: "Не удалось получить список релизов", failed = true)
+            } finally {
+                _uiState.update { it.copy(rollbackChecking = false) }
+            }
+        }
+    }
+
+    /** Закрывает диалог отката без установки. */
+    fun cancelRollback() {
+        _uiState.update { it.copy(rollbackVisible = false, rollbackVersion = null, rollbackApkUrl = null) }
+    }
+
+    /** Скачивает APK выбранного релиза через прокси-воркер и запускает установку. */
+    fun confirmRollback() {
+        val state = _uiState.value
+        if (state.rollingBack) return
+        val version = state.rollbackVersion ?: return
+        val apkUrl = state.rollbackApkUrl
+        _uiState.update { it.copy(rollbackVisible = false, rollingBack = true) }
+        if (apkUrl.isNullOrBlank()) {
+            setUpdateMessage("В релизе $version нет APK", failed = true)
+            _uiState.update { it.copy(rollingBack = false) }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                setUpdateMessage("Загрузка версии $version…", failed = false)
+                val apk = ApkInstaller.download(NetworkModule.okHttpClient, AppGraph.appContext, apkUrl)
+                val started = ApkInstaller.install(AppGraph.appContext, apk)
+                setUpdateMessage(
+                    if (started) {
+                        "Версия $version загружена — подтвердите установку"
+                    } else {
+                        "Разрешите установку из неизвестных источников и повторите"
+                    },
+                    failed = false,
+                )
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                setUpdateMessage(error.message ?: "Не удалось загрузить версию $version", failed = true)
+            } finally {
+                _uiState.update { it.copy(rollingBack = false, rollbackVersion = null, rollbackApkUrl = null) }
             }
         }
     }

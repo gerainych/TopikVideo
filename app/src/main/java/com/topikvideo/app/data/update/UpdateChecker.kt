@@ -23,6 +23,9 @@ object UpdateChecker {
     /** Репозиторий обновлений зафиксирован, чтобы запрос всегда шёл через воркер. */
     private const val UPDATE_REPO = "gerainych/TopikVideo"
 
+    /** Найденный релиз для отката: версия и ссылка на APK (через прокси-воркер). */
+    data class RollbackRelease(val version: String, val apkUrl: String?)
+
     suspend fun check(client: OkHttpClient): UpdateStatus = withContext(Dispatchers.IO) {
         val repo = repositoryPath() ?: UPDATE_REPO
         val request = Request.Builder()
@@ -48,6 +51,38 @@ object UpdateChecker {
             }
         }
     }
+
+    /**
+     * Самый свежий релиз строго ниже [current] (для отката). null — подходящих релизов нет.
+     * APK берётся из assets релиза и пропускается через прокси-воркер.
+     */
+    suspend fun previousRelease(client: OkHttpClient, current: String): RollbackRelease? =
+        withContext(Dispatchers.IO) {
+            val repo = repositoryPath() ?: UPDATE_REPO
+            val request = Request.Builder()
+                .url(GitHubProxy.api("repos/$repo/releases?per_page=100"))
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", "TopikVideo")
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("GitHub ответил HTTP ${response.code}")
+                val releases = json.decodeFromString<List<GitHubRelease>>(response.body?.string().orEmpty())
+                releases
+                    .filter { !it.draft && !it.prerelease }
+                    .mapNotNull { release ->
+                        val version = release.tagName.removePrefix("v").removePrefix("V").trim()
+                        if (version.isBlank() || !isNewer(current, version)) return@mapNotNull null
+                        val apk = release.assets
+                            .firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                            ?.browserDownloadUrl
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let(GitHubProxy::download)
+                        RollbackRelease(version, apk)
+                    }
+                    .maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
+            }
+        }
 
     /** «https://github.com/owner/repo» → «owner/repo»; null, если адрес не задан или не распознан. */
     private fun repositoryPath(): String? {
@@ -77,9 +112,22 @@ object UpdateChecker {
     private fun versionParts(value: String): List<Int> =
         value.split('.').map { part -> part.filter { it.isDigit() }.toIntOrNull() ?: 0 }
 
+    /** Сравнение версий по числовым сегментам: <0, 0 или >0. */
+    private fun compareVersions(a: String, b: String): Int {
+        val partsA = versionParts(a)
+        val partsB = versionParts(b)
+        for (index in 0 until maxOf(partsA.size, partsB.size)) {
+            val diff = partsA.getOrElse(index) { 0 } - partsB.getOrElse(index) { 0 }
+            if (diff != 0) return diff
+        }
+        return 0
+    }
+
     @Serializable
     private data class GitHubRelease(
         @SerialName("tag_name") val tagName: String = "",
+        val draft: Boolean = false,
+        val prerelease: Boolean = false,
         val assets: List<GitHubAsset> = emptyList(),
     )
 

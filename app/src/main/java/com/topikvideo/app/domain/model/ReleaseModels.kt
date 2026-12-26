@@ -70,10 +70,43 @@ class ReleaseOption(
 ) {
     /** Есть ли в раздаче русская озвучка/студия. */
     val hasRussian: Boolean get() = voiceovers.any { it.isRussian }
+
+    /**
+     * Русская озвучка/аудиодорожка: явный русский язык в заголовке, известная русская
+     * студия/тип перевода или кириллический релиз без иных языковых маркеров.
+     * Оригинал и явно чужой язык русским не считаются.
+     */
+    val hasRussianAudio: Boolean
+        get() = language == ReleaseLanguage.RUSSIAN ||
+            voiceovers.any { it in RUSSIAN_AUDIO_VOICEOVERS } ||
+            (language == ReleaseLanguage.UNKNOWN && Voiceover.UNKNOWN in voiceovers)
 }
 
 /** Русская озвучка/студия; оригинал без перевода русским не считается. */
 val Voiceover.isRussian: Boolean get() = this != Voiceover.ORIGINAL
+
+/** Явные русские студии и типы перевода (без «оригинала» и «не указано»). */
+private val RUSSIAN_AUDIO_VOICEOVERS = setOf(
+    Voiceover.DUB,
+    Voiceover.HDREZKA,
+    Voiceover.LOSTFILM,
+    Voiceover.KUBIK,
+    Voiceover.NEWSTUDIO,
+    Voiceover.BAIBAKO,
+    Voiceover.ALEXFILM,
+    Voiceover.JASKIER,
+    Voiceover.NEWCOMERS,
+    Voiceover.AMEDIA,
+    Voiceover.COLDFILM,
+    Voiceover.TVSHOWS,
+    Voiceover.KURAZH,
+    Voiceover.VIRUSEPROJECT,
+    Voiceover.IDEAFILM,
+    Voiceover.ANILIBRIA,
+    Voiceover.MULTI,
+    Voiceover.DUAL,
+    Voiceover.AUTHOR,
+)
 
 data class VoiceoverGroup(val voiceover: Voiceover, val options: List<ReleaseOption>)
 

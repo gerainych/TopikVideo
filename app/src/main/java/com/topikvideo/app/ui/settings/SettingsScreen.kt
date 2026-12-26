@@ -113,6 +113,13 @@ fun SettingsScreen(
 
     if (state.aboutVisible) AboutDialog(onDismiss = viewModel::closeAbout)
     if (state.supportVisible) SupportDialog(onDismiss = viewModel::closeSupport)
+    state.rollbackVersion?.takeIf { state.rollbackVisible }?.let { version ->
+        RollbackDialog(
+            version = version,
+            onConfirm = viewModel::confirmRollback,
+            onDismiss = viewModel::cancelRollback,
+        )
+    }
 }
 
 @Composable
@@ -153,6 +160,15 @@ private fun GeneralTab(
                     modifier = Modifier.fillMaxWidth().focusRequester(topFocus),
                     primary = true,
                 )
+                // Компактный откат к предыдущему релизу — сразу под проверкой обновлений.
+                Row {
+                    TvButton(
+                        text = if (state.rollbackChecking) "Поиск версии…" else "Откатить к предыдущей версии",
+                        enabled = !state.rollbackChecking && !state.rollingBack,
+                        onClick = viewModel::requestRollback,
+                        modifier = Modifier.widthIn(max = 380.dp),
+                    )
+                }
                 TvButton(
                     text = if (state.sendingReport) "Отправка…" else strings.sendReport,
                     enabled = !state.sendingReport,

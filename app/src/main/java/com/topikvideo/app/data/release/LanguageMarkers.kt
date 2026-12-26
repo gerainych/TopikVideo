@@ -11,7 +11,7 @@ object LanguageMarkers {
     /** Русская озвучка/студии: дубляж, лицензия, многоголосые студии и т.п. */
     val RUSSIAN = listOf(
         tokenRegex("RUS"), tokenRegex("Rus"), tokenRegex("Рус"), tokenRegex("RHS"),
-        tokenRegex("Дубляж|Дублир"), tokenRegex("Лицензия"),
+        tokenRegex("Дубляж|Дублир|Дублирован"), tokenRegex("Лицензия"),
         tokenRegex("MVO"), tokenRegex("DVO"), tokenRegex("Lost[ ._-]?Film"),
         tokenRegex("(?:HD[ ._-]?)?Rezka"), tokenRegex("Многоголос"), tokenRegex("Двухголос"),
         tokenRegex("Авторск"), tokenRegex("AVO"), tokenRegex("Кубик"), tokenRegex("New[ ._-]?Studio"),
@@ -19,6 +19,8 @@ object LanguageMarkers {
         tokenRegex("Amedia|Амедиа"), tokenRegex("Cold[ ._-]?Film"), tokenRegex("TV[ ._-]?Shows"),
         tokenRegex("Кураж"), tokenRegex("Viruse[ ._-]?Project"), tokenRegex("Idea[ ._-]?Film"),
         tokenRegex("Ani[ ._-]?Libria"), tokenRegex("New[ ._-]?Comers"),
+        tokenRegex("Red[ ._-]?Head[ ._-]?Sound"), tokenRegex("Octopus"),
+        tokenRegex("Пифагор"), tokenRegex("Мост[ ._-]?Фильм"), tokenRegex("СНГ"),
     )
 
     val UKRAINIAN = listOf(
