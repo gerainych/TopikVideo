@@ -4,6 +4,7 @@ import android.util.Base64
 import com.topikvideo.app.data.DataError
 import com.topikvideo.app.data.resultOf
 import com.topikvideo.app.data.settings.AppSettings
+import com.topikvideo.app.di.LocalAddress
 import com.topikvideo.app.domain.model.EpisodeRef
 import com.topikvideo.app.stream.MimeTypes
 import com.topikvideo.app.torrent.EpisodeFilePicker
@@ -39,6 +40,7 @@ import okhttp3.Response
  */
 class ExternalTorrServerClient(
     private val httpClient: OkHttpClient,
+    private val localHttpClient: OkHttpClient = httpClient,
     private val baseUrlProvider: suspend () -> String,
     private val json: Json,
 ) {
@@ -177,10 +179,14 @@ class ExternalTorrServerClient(
 
     /** Сетевые сбои (connection refused, timeout) превращаем в понятную ошибку с адресом. */
     private fun execute(request: Request, base: String): Response = try {
-        httpClient.newCall(request).execute()
+        clientFor(base).newCall(request).execute()
     } catch (error: IOException) {
         throw DataError.ExternalTorrServerUnavailable(base)
     }
+
+    /** Локальный TorrServer — через HTTP/1.1 без retry и Expect; удалённый — обычный клиент. */
+    private fun clientFor(base: String): OkHttpClient =
+        if (LocalAddress.isLocalUrl(base)) localHttpClient else httpClient
 
     private fun extractHash(text: String): String? {
         val root = runCatching { json.parseToJsonElement(text) }.getOrNull() ?: return null

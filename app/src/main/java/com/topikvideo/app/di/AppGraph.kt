@@ -91,6 +91,7 @@ object AppGraph {
             val currentSettings = suspend { settingsRepository.settings.first() }
             externalTorrServerClient = ExternalTorrServerClient(
                 httpClient = NetworkModule.okHttpClient,
+                localHttpClient = NetworkModule.localOkHttpClient,
                 baseUrlProvider = { currentSettings().torrServerUrl },
                 json = NetworkModule.json,
             )
