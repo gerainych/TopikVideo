@@ -6,14 +6,14 @@ import com.topikvideo.app.data.torznab.TorznabItem
 enum class LanguageGroup { TARGET, NEUTRAL, FOREIGN }
 
 /**
- * Умный фильтр раздач по выбранному языку озвучки с безопасным откатом.
+ * Мягкая сортировка раздач по выбранному языку озвучки. Ничего не скрывается.
  *
- * Группа A (TARGET): явные маркеры выбранного языка.
+ * Группа A (TARGET): явные маркеры выбранного языка — поднимаются наверх.
  * Группа B (NEUTRAL): без явных языковых маркеров в названии.
- * Группа C (FOREIGN): явные маркеры другого языка.
+ * Группа C (FOREIGN): явные маркеры другого языка — остаются в списке внизу.
  *
- * Выдача: если есть A — показываем A + B (C скрыта); иначе B; иначе C.
- * Благодаря откату главная кнопка «Смотреть» не блокируется, пока раздачи есть.
+ * Все найденные раздачи сохраняются, поэтому при наличии хотя бы одной раздачи
+ * всегда формируются карточки качества и работает кнопка «Смотреть».
  */
 object AudioReleaseFilter {
 
@@ -34,18 +34,11 @@ object AudioReleaseFilter {
         return LanguageGroup.NEUTRAL
     }
 
-    /** Фильтрует и упорядочивает раздачи под выбранный язык [targetCode] (ISO 639-1). */
-    fun apply(items: List<TorznabItem>, targetCode: String): List<TorznabItem> {
-        val target = items.filter { group(it.title, targetCode) == LanguageGroup.TARGET }
-        val neutral = items.filter { group(it.title, targetCode) == LanguageGroup.NEUTRAL }
-        val foreign = items.filter { group(it.title, targetCode) == LanguageGroup.FOREIGN }
-        return when {
-            target.isNotEmpty() -> target.sortedWith(bestFirst) + neutral.sortedWith(bestFirst)
-            neutral.isNotEmpty() -> neutral.sortedWith(bestFirst)
-            else -> foreign.sortedWith(bestFirst)
-        }
-    }
-
-    private val bestFirst = compareByDescending<TorznabItem> { isFullHd(it.title) }
-        .thenByDescending { it.seeders ?: 0 }
+    /** Мягко упорядочивает раздачи под выбранный язык [targetCode] (ISO 639-1), ничего не удаляя. */
+    fun apply(items: List<TorznabItem>, targetCode: String): List<TorznabItem> =
+        items.sortedWith(
+            compareBy<TorznabItem> { group(it.title, targetCode).ordinal }
+                .thenByDescending { isFullHd(it.title) }
+                .thenByDescending { it.seeders ?: 0 },
+        )
 }
