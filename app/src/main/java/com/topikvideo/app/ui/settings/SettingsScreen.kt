@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.topikvideo.app.BuildConfig
 import com.topikvideo.app.data.AppVersion
@@ -194,7 +196,7 @@ private fun ClassicSettingsLayout(
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .weight(0.28f)
+                .weight(0.22f)
                 .padding(horizontal = 12.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -229,7 +231,7 @@ private fun ClassicSettingsLayout(
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .weight(0.72f)
+                .weight(0.78f)
                 .onFocusChanged { leftHasFocus = !it.hasFocus },
         ) {
             ClassicHeaderPlaque(tab = state.tab, strings = strings)
@@ -285,10 +287,10 @@ private fun ClassicMenuItem(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
             color = if (selected) TopikColors.AccentOn else TopikColors.TextPrimary,
             fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
+            softWrap = true,
         )
     }
 }
@@ -676,7 +678,7 @@ private fun ClassicPlayerTab(
         ) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 maxItemsInEachRow = 2,
             ) {
@@ -848,15 +850,16 @@ private fun NetworkTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = parser.name,
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp),
                                 color = TopikColors.TextPrimary,
+                                softWrap = true,
                             )
                             Text(
                                 text = parser.url,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                                 color = TopikColors.TextSecondary,
                                 softWrap = true,
-                                maxLines = 4,
+                                modifier = Modifier.heightIn(min = 36.dp),
                             )
                         }
                         TvChip(

@@ -123,7 +123,7 @@ fun ScaleSection(selected: Int, onSelect: (Int) -> Unit) {
             // Классическое меню: гибкий ряд радиокнопок ◉/○, переносится при крупном масштабе.
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppSettings.UI_SCALE_OPTIONS.forEach { percent ->

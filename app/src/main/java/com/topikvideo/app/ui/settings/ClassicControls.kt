@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Акцентный синий цвет классического меню (BSPlayer). */
 private val ClassicBlue = Color(0xFF1565C0)
@@ -46,6 +48,7 @@ fun ClassicRadioOption(
             .border(2.5.dp, if (focused) Color.White else Color.Transparent, shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 36.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -58,11 +61,11 @@ fun ClassicRadioOption(
         )
         Text(
             text = text,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
             color = Color.White,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             softWrap = true,
-            maxLines = 4,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -84,9 +87,10 @@ fun ClassicCheckOption(
             .border(2.5.dp, if (focused) Color.White else Color.Transparent, shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 36.dp)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = if (checked) "[✓]" else "[ ]",
@@ -96,9 +100,11 @@ fun ClassicCheckOption(
         )
         Text(
             text = text,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
             color = Color.White,
             fontWeight = FontWeight.Medium,
+            softWrap = true,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -120,9 +126,10 @@ fun ClassicScaleOption(
             .border(2.5.dp, if (focused) Color.White else Color.Transparent, shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .heightIn(min = 36.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = if (selected) "◉" else "○",
@@ -132,9 +139,10 @@ fun ClassicScaleOption(
         )
         Text(
             text = "$percent%",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
             color = Color.White,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            softWrap = true,
         )
     }
 }

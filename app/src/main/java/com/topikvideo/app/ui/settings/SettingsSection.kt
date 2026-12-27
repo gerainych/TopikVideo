@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.torrent.EngineStatus
 import com.topikvideo.app.ui.theme.LocalButtonStyle
@@ -149,17 +150,19 @@ private fun GroupSection(
         ) {
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                 color = Color(0xFFC7CEDA),
+                softWrap = true,
             )
             Spacer(Modifier.height(8.dp))
             content()
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
             color = Color.White,
             fontWeight = FontWeight.Bold,
+            softWrap = true,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .offset(x = 12.dp, y = 2.dp)

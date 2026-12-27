@@ -11,6 +11,7 @@ import com.topikvideo.app.data.media.MediaRepository
 import com.topikvideo.app.data.online.OnlineStreamRepository
 import com.topikvideo.app.data.playback.ExternalTorrServerClient
 import com.topikvideo.app.data.playback.PlaybackStarter
+import com.topikvideo.app.data.playback.StreamAvailabilityProbe
 import com.topikvideo.app.data.playback.StreamRegistry
 import com.topikvideo.app.data.playback.TorrentFileFetcher
 import com.topikvideo.app.data.settings.AppLanguage
@@ -68,6 +69,8 @@ object AppGraph {
     lateinit var mediaRepository: MediaRepository
         private set
     lateinit var playbackStarter: PlaybackStarter
+        private set
+    lateinit var streamProbe: StreamAvailabilityProbe
         private set
     lateinit var onlineStreamRepository: OnlineStreamRepository
         private set
@@ -150,6 +153,10 @@ object AppGraph {
                 fetcher = torrentFetcher,
                 downloadDir = downloadDir,
                 external = externalTorrServerClient,
+            )
+            streamProbe = StreamAvailabilityProbe(
+                httpClient = NetworkModule.okHttpClient,
+                localHttpClient = NetworkModule.localOkHttpClient,
             )
             onlineStreamRepository = OnlineStreamRepository(
                 context = appContext,

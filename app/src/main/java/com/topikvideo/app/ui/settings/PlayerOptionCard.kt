@@ -31,8 +31,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.ui.theme.LocalButtonStyle
 import com.topikvideo.app.ui.theme.TopikColors
@@ -152,21 +152,30 @@ private fun MenuOption(
 
 @Composable
 private fun RowScope.OptionTexts(title: String, description: String) {
+    // В «Классическом меню» базовый шрифт описаний ограничен 13–14 sp: текст свободно
+    // переносится и не обрезается при любом выбранном масштабе интерфейса.
+    val classic = LocalButtonStyle.current == ButtonStyle.CLASSIC
     Column(modifier = Modifier.weight(1f)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (classic) {
+                MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp)
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
             color = TopikColors.TextPrimary,
             fontWeight = FontWeight.SemiBold,
             softWrap = true,
-            maxLines = 4,
         )
         Text(
             text = description,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (classic) {
+                MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
             color = TopikColors.TextSecondary,
             softWrap = true,
-            maxLines = 4,
         )
     }
 }
@@ -218,8 +227,7 @@ fun PrimaryActionButton(
             style = MaterialTheme.typography.titleMedium,
             color = TopikColors.AccentOn,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = true,
         )
     }
 }

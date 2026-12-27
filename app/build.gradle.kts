@@ -15,8 +15,8 @@ android {
         applicationId = "com.topikvideo.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 24
-        versionName = "1.4.0"
+        versionCode = 25
+        versionName = "1.4.0-beta.1"
 
         buildConfigField(
             "String",
@@ -25,7 +25,7 @@ android {
         )
 
         // Канал сборки: false — Beta, true — Stable.
-        buildConfigField("boolean", "IS_STABLE", "true")
+        buildConfigField("boolean", "IS_STABLE", "false")
 
         buildConfigField(
             "String",

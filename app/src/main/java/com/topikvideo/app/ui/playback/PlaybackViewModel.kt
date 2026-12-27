@@ -70,11 +70,21 @@ class PlaybackViewModel : ViewModel() {
         // Онлайн-поток (.m3u8/.mp4) играется напрямую, минуя торрент-движок.
         if (request.source is PlaybackSource.Online) return prepareOnline(request)
         val mode = AppGraph.settingsRepository.settings.first().torrentEngine
-        return if (mode == TorrentEngineType.EXTERNAL) {
+        val playback = if (mode == TorrentEngineType.EXTERNAL) {
             prepareExternal(request)
         } else {
             prepareInternal(request)
         }
+        // Защита от UnrecognizedInputFormatException: убеждаемся, что сервер отдаёт видео,
+        // а не HTML/пустой ответ, ещё до запуска плеера.
+        ensureStreamPlayable(playback.url)
+        return playback
+    }
+
+    /** Проверяет доступность потока; при неготовом/нерабочем сервере — понятная ошибка. */
+    private suspend fun ensureStreamPlayable(url: String) {
+        if (AppGraph.streamProbe.isVideoStream(url)) return
+        throw IllegalStateException(STREAM_UNAVAILABLE_MESSAGE)
     }
 
     /** Прямой онлайн-поток: готовим ссылку без TorrServer и локального сервера. */
@@ -216,5 +226,9 @@ class PlaybackViewModel : ViewModel() {
 
     private companion object {
         const val PREPARE_TIMEOUT_MS = 90_000L
+
+        /** Понятное сообщение вместо падения плеера на нерабочем торрент-сервере. */
+        const val STREAM_UNAVAILABLE_MESSAGE =
+            "Локальный торрент-сервер не запущен. Установите или запустите TorrServer в настройках проигрывателя"
     }
 }

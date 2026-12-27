@@ -3,6 +3,7 @@ package com.topikvideo.app.ui.search
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -18,6 +20,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,20 +31,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.domain.model.MediaSummary
 import com.topikvideo.app.ui.components.LoadingView
 import com.topikvideo.app.ui.components.MediaPosterCard
@@ -49,6 +62,7 @@ import com.topikvideo.app.ui.components.TopikTextField
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.components.TvChip
 import com.topikvideo.app.ui.components.caption
+import com.topikvideo.app.ui.theme.LocalButtonStyle
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.screenPadding
 import com.topikvideo.app.ui.theme.tvClickable
@@ -99,14 +113,24 @@ fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TopikTextField(
-                value = state.query,
-                onValueChange = viewModel::onQueryChange,
-                placeholder = "Название фильма или сериала",
-                imeAction = ImeAction.Search,
-                onSubmit = { viewModel.search() },
-                modifier = Modifier.weight(1f).focusRequester(focus),
-            )
+            if (LocalButtonStyle.current == ButtonStyle.CLASSIC) {
+                ClassicSearchField(
+                    value = state.query,
+                    onValueChange = viewModel::onQueryChange,
+                    placeholder = "Поиск фильмов и сериалов...",
+                    onSubmit = { viewModel.search() },
+                    modifier = Modifier.weight(1f).focusRequester(focus),
+                )
+            } else {
+                TopikTextField(
+                    value = state.query,
+                    onValueChange = viewModel::onQueryChange,
+                    placeholder = "Название фильма или сериала",
+                    imeAction = ImeAction.Search,
+                    onSubmit = { viewModel.search() },
+                    modifier = Modifier.weight(1f).focusRequester(focus),
+                )
+            }
             MicButton(onClick = ::startVoiceSearch)
             TvButton("Найти", { viewModel.search() }, primary = true)
         }
@@ -123,6 +147,54 @@ fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel
             state.query.isBlank() -> SearchHistory(recent, side, onPick = viewModel::search, onClear = viewModel::clearHistory)
             !state.preview.isNullOrEmpty() -> PosterGrid(state.preview.orEmpty(), side, onOpenMedia)
         }
+    }
+}
+
+/**
+ * Поле поиска режима «Классическое меню»: надёжный BasicTextField с фиксированной
+ * минимальной высотой, явным белым текстом и курсором — текст не «схлопывается».
+ */
+@Composable
+private fun ClassicSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusManager = LocalFocusManager.current
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .background(Color(0xFF121622), shape)
+            .border(1.dp, TopikColors.Outline, shape)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .onPreviewKeyEvent { event ->
+                val direction = when (event.key) {
+                    Key.DirectionUp -> FocusDirection.Up
+                    Key.DirectionDown -> FocusDirection.Down
+                    else -> return@onPreviewKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
+                true
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (value.isEmpty()) {
+            Text(text = placeholder, color = Color(0xFF9E9E9E), fontSize = 18.sp)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(color = Color.White, fontSize = 18.sp),
+            cursorBrush = SolidColor(Color.White),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSubmit() }, onGo = { onSubmit() }),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
