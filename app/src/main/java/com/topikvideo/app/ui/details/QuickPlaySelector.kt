@@ -5,26 +5,63 @@ import com.topikvideo.app.domain.model.ReleaseOption
 import com.topikvideo.app.domain.model.VideoQuality
 
 /**
- * Выбор «лучшей» раздачи для кнопки «Быстрый просмотр».
+ * Умный подбор «лучшего» файла для кнопки «Смотреть»/«Продолжить».
  *
- * Приоритет: 1080p без экранки (CAMRip/TS) → русская озвучка → максимум сидов.
- * Если точной комбинации 1080p + RUS нет, берём самую сидируемую раздачу
- * с русской озвучкой, а в крайнем случае — просто самую сидируемую.
+ * Разрешение по умолчанию: 1080p (быстрый старт, лёгкая нагрузка на ТВ),
+ * если 1080p нет — 720p, затем 4K.
+ *
+ * Внутри разрешения приоритет — скорость потока при низкой нагрузке на память и Wi-Fi ТВ:
+ *  - мягкий приоритет раздачам с русской озвучкой (остальные не удаляются);
+ *  - для 1080p наивысший приоритет сбалансированным файлам 2.5–4.5 ГБ (идеально 3–4 ГБ)
+ *    с seeds >= 8 — дальше сортировка по максимальному числу сидов.
  */
 object QuickPlaySelector {
 
+    /** Сбалансированный вес: не «полтора гига» и не тяжёлые ремуксы на 15–40 ГБ. */
+    private const val BALANCE_MIN_BYTES = 2_684_354_560L // 2.5 ГБ
+    private const val BALANCE_MAX_BYTES = 4_831_838_208L // 4.5 ГБ
+    private const val BALANCE_MIN_SEEDS = 8
+
     fun best(catalog: ReleaseCatalog): ReleaseOption? {
-        val all = catalog.groups.flatMap { group -> group.voiceovers.flatMap { it.options } }
+        val raw = catalog.groups.flatMap { group -> group.voiceovers.flatMap { it.options } }
             .distinctBy { it.id }
-        if (all.isEmpty()) return null
+        if (raw.isEmpty()) return null
+        // Экранки (CAMRip/TS) исключаем, если есть нормальные релизы.
+        val all = raw.filter { !it.camrip }.ifEmpty { raw }
 
-        val fullHd = all.filter { it.quality == VideoQuality.FULL_HD && !it.camrip }
-        val russian = all.filter { it.hasRussian }
+        val quality = preferredQuality(all)
+        val pool = if (quality != null) all.filter { it.quality == quality } else all
+        return pick(pool, quality) ?: mostSeeded(pool)
+    }
 
-        return mostSeeded(fullHd.filter { it.hasRussian })
-            ?: mostSeeded(fullHd)
-            ?: mostSeeded(russian)
-            ?: mostSeeded(all)
+    /** 1080p по умолчанию, затем 720p, затем 4K; если ничего — любое качество. */
+    private fun preferredQuality(all: List<ReleaseOption>): VideoQuality? = when {
+        all.any { it.quality == VideoQuality.FULL_HD } -> VideoQuality.FULL_HD
+        all.any { it.quality == VideoQuality.HD } -> VideoQuality.HD
+        all.any { it.quality == VideoQuality.UHD_4K } -> VideoQuality.UHD_4K
+        else -> null
+    }
+
+    private fun pick(pool: List<ReleaseOption>, quality: VideoQuality?): ReleaseOption? {
+        if (pool.isEmpty()) return null
+        val balanced = { o: ReleaseOption -> o.sizeBytes?.let { it in BALANCE_MIN_BYTES..BALANCE_MAX_BYTES } == true }
+
+        val priorities: List<(ReleaseOption) -> Boolean> = buildList {
+            if (quality == VideoQuality.FULL_HD) {
+                add { it.hasRussian && balanced(it) && it.seeders >= BALANCE_MIN_SEEDS }
+                add { balanced(it) && it.seeders >= BALANCE_MIN_SEEDS }
+                add { it.hasRussian && balanced(it) }
+                add { balanced(it) }
+            }
+            add { it.hasRussian }
+            add { true }
+        }
+
+        for (priority in priorities) {
+            val subset = pool.filter(priority)
+            if (subset.isNotEmpty()) return mostSeeded(subset)
+        }
+        return null
     }
 
     private fun mostSeeded(options: List<ReleaseOption>): ReleaseOption? =

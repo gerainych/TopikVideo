@@ -25,7 +25,7 @@ import com.topikvideo.app.domain.model.VideoQuality
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.tvClickable
 
-/** Карточка качества: разрешение, цвет скорости и лучшая раздача категории. */
+/** Компактная кнопка качества: разрешение, цвет скорости и лучшая раздача категории. */
 data class QualityCard(
     val quality: VideoQuality,
     val label: String,
@@ -33,13 +33,16 @@ data class QualityCard(
     val option: ReleaseOption?,
 )
 
-/** Группирует раздачи строго по разрешению; пустое качество показывается серым. */
+/**
+ * Три кнопки качества (720p, 1080p, 4K). Цвет заливки и верхней полоски отражает
+ * скорость лучшей доступной раздачи разрешения; при отсутствии раздач — серый.
+ */
 object QualityCards {
 
     private val ORDER = listOf(
-        VideoQuality.UHD_4K to "2160p (4K)",
-        VideoQuality.FULL_HD to "1080p",
         VideoQuality.HD to "720p",
+        VideoQuality.FULL_HD to "1080p",
+        VideoQuality.UHD_4K to "4K",
     )
 
     fun cards(catalog: ReleaseCatalog?): List<QualityCard> {
@@ -63,12 +66,12 @@ object QualityCards {
             ?: options.maxByOrNull { it.seeders }
 }
 
-/** Горизонтальный ряд карточек качества с полосой-индикатором скорости над каждой. */
+/** Горизонтальный ряд из трёх кнопок качества с удобным фокусом D-Pad. */
 @Composable
 fun QualityCardRow(cards: List<QualityCard>, onPlay: (ReleaseOption) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         cards.forEach { card ->
             QualityCardView(card, onPlay, Modifier.weight(1f))
@@ -79,28 +82,29 @@ fun QualityCardRow(cards: List<QualityCard>, onPlay: (ReleaseOption) -> Unit) {
 @Composable
 private fun QualityCardView(card: QualityCard, onPlay: (ReleaseOption) -> Unit, modifier: Modifier) {
     Column(modifier = modifier) {
-        // Чёткая полоса-индикатор скорости лучшей раздачи прямо над верхней границей карточки.
+        // Яркая полоска-индикатор скорости лучшей раздачи прямо над верхней границей кнопки.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(card.tier.color),
+                .background(card.tier.accent),
         )
         Spacer(Modifier.height(4.dp))
         val shape = RoundedCornerShape(14.dp)
+        val available = card.option != null
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .tvClickable(shape, enabled = card.option != null, onClick = { card.option?.let(onPlay) })
-                .background(TopikColors.Card)
+                .tvClickable(shape, enabled = available, onClick = { card.option?.let(onPlay) })
+                .background(if (available) card.tier.fill else TopikColors.Card)
                 .padding(vertical = 18.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = card.label,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (card.option != null) TopikColors.TextPrimary else TopikColors.TextSecondary,
+                color = if (available) TopikColors.TextPrimary else TopikColors.TextSecondary,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )

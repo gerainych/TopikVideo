@@ -101,7 +101,9 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
             item { PlayButtons(state, onPlay, onFocusTop = scrollToTop) }
             item { EpisodePicker(state, { viewModel.selectSeason(it) }, viewModel::selectEpisode) }
 
-            // Одна главная кнопка запуска выше, ниже — полный список найденных раздач (как в v1.1.6).
+            // Ниже главной кнопки — только компактный ряд из трёх кнопок качества
+            // (720p, 1080p, 4K). Список раздач, названия трекеров и технические
+            // заголовки намеренно не показываются.
             val error = state.releasesError
             val hasTorrents = state.catalog?.isEmpty == false
             val hasOnline = state.onlineOptions.isNotEmpty()
@@ -115,14 +117,16 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
                     }
                 }
                 !hasAny -> item { MessageView(emptyReleasesMessage(state.releasesNotice)) }
-                else -> releaseItems(state) { option ->
-                    onPlay(
-                        PlayRequest(
-                            source = option.source,
-                            media = details.summary,
-                            episode = state.episodeRef,
-                        ),
-                    )
+                else -> item {
+                    QualityCardRow(QualityCards.cards(state.catalog)) { option ->
+                        onPlay(
+                            PlayRequest(
+                                source = option.source,
+                                media = details.summary,
+                                episode = state.episodeRef,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -132,8 +136,9 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
 @Composable
 private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, onFocusTop: () -> Unit) {
     val media = state.details?.summary ?: return
-    // Единственная кнопка запуска: лучший вариант по умолчанию (1080p + русская озвучка).
-    val target = state.selection?.option ?: state.catalog?.let(QuickPlaySelector::best)
+    // Единственная кнопка запуска: умный подбор лучшего файла (1080p → 720p → 4K,
+    // баланс 3–4 ГБ и максимальная скорость потока). Онлайн-поток — крайний случай.
+    val target = state.catalog?.let(QuickPlaySelector::best) ?: state.onlineOptions.firstOrNull()
     val resume = state.resumePositionMs
     val focus = remember { FocusRequester() }
     // Позиция > 1 минуты — предлагаем выбор «продолжить / сначала».
