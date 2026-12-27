@@ -1,6 +1,7 @@
 package com.topikvideo.app.data.torznab
 
 import com.topikvideo.app.data.settings.AppSettings
+import com.topikvideo.app.log.ErrorLogManager
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
@@ -129,7 +130,13 @@ class SourceAggregator(
         }
 
     private fun enriched(items: Map<String, TorznabItem>, trackers: List<String>): List<TorznabItem> =
-        items.values.map { MagnetTrackers.enrich(it, trackers) }.sortedWith(ORDER)
+        runCatching {
+            items.values.map { MagnetTrackers.enrich(it, trackers) }.sortedWith(ORDER)
+        }.getOrElse { failure ->
+            // Сортировка/обогащение не должны ронять открытие карточки: логируем и отдаём список как есть.
+            ErrorLogManager.log("torznab", "Ошибка обогащения/сортировки источников", failure)
+            items.values.toList()
+        }
 
     private fun merge(map: MutableMap<String, TorznabItem>, item: TorznabItem) {
         if (item.magnetUrl == null && item.link == null && item.infoHash.isNullOrBlank() &&
@@ -174,8 +181,10 @@ class SourceAggregator(
         const val SOURCE_TIMEOUT_MS = 3_500L
         const val CACHE_TTL_MS = 10L * 60 * 1000
 
-        val ORDER = compareByDescending<TorznabItem> { it.seeders ?: 0 }
-            .thenByDescending { it.sizeBytes ?: 0 }
+        // Все числовые ключи сравнения приводим к Long, чтобы компаратор никогда
+        // не сравнивал разнотипные Number (Int против Long) — иначе ClassCastException.
+        val ORDER: Comparator<TorznabItem> = compareByDescending<TorznabItem> { (it.seeders ?: 0).toLong() }
+            .thenByDescending { (it.sizeBytes ?: 0L).toLong() }
 
         val INFO_HASH = Regex("xt=urn:btih:([A-Fa-f0-9]{40}|[A-Za-z2-7]{32})", RegexOption.IGNORE_CASE)
     }
