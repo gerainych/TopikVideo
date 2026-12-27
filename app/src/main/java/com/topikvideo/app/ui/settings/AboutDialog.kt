@@ -32,7 +32,7 @@ import com.topikvideo.app.ui.theme.TopikColors
 
 /** Карточка «О программе» с информацией о разработчике и версии. */
 @Composable
-fun AboutDialog(onDismiss: () -> Unit) {
+fun AboutDialog(onDismiss: () -> Unit, onWriteToDeveloper: () -> Unit) {
     val focus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(20.dp), color = TopikColors.Card) {
@@ -43,7 +43,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 // Фирменный TV-баннер ToVi Cinema вверху диалога.
                 Image(
                     painter = painterResource(R.drawable.ic_launcher_banner),
-                    contentDescription = "ToVi Horizon",
+                    contentDescription = "ToVi Cinema",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -61,6 +61,13 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 AboutRow(
                     "Версия приложения",
                     com.topikvideo.app.data.AppVersion.full,
+                )
+                // Прямой email автора нигде не отображается: связь — через скрытую форму.
+                TvButton(
+                    text = "Написать разработчику",
+                    onClick = onWriteToDeveloper,
+                    modifier = Modifier.fillMaxWidth(),
+                    primary = true,
                 )
                 TvButton(
                     text = "Закрыть",

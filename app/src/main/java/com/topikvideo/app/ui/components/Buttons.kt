@@ -158,12 +158,14 @@ private fun MenuButton(
     enabled: Boolean,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(6.dp)
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (focused) TopikColors.FieldBackground.copy(alpha = 0.7f) else Color.Transparent)
+                .clip(shape)
+                .background(if (focused) Color(0xFF1565C0) else Color.Transparent)
+                .border(2.5.dp, if (focused) Color.White else Color.Transparent, shape)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 10.dp, vertical = 12.dp),
@@ -174,7 +176,7 @@ private fun MenuButton(
                     .width(4.dp)
                     .height(22.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(if (focused) TopikColors.Accent else Color.Transparent),
+                    .background(if (focused) Color.White else Color.Transparent),
             )
             Spacer(Modifier.width(12.dp))
             Text(
@@ -182,7 +184,7 @@ private fun MenuButton(
                 style = MaterialTheme.typography.titleMedium,
                 color = when {
                     !enabled -> TopikColors.TextSecondary
-                    focused -> TopikColors.TextPrimary
+                    focused -> Color.White
                     primary -> TopikColors.Accent
                     else -> TopikColors.TextPrimary
                 },
@@ -225,10 +227,13 @@ fun TvChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
         }
         ButtonStyle.CLASSIC -> {
             var focused by remember { mutableStateOf(false) }
+            val shape = RoundedCornerShape(6.dp)
             Row(
                 modifier = modifier
                     .fillMaxWidth()
-                    .background(if (focused || selected) TopikColors.FieldBackground.copy(alpha = 0.7f) else Color.Transparent)
+                    .clip(shape)
+                    .background(if (focused || selected) Color(0xFF1565C0) else Color.Transparent)
+                    .border(2.5.dp, if (focused) Color.White else Color.Transparent, shape)
                     .onFocusChanged { focused = it.isFocused }
                     .clickable(role = Role.Button, onClick = onClick)
                     .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -240,9 +245,15 @@ fun TvChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
                         .width(4.dp)
                         .height(18.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(if (focused || selected) TopikColors.Accent else Color.Transparent),
+                        .background(if (focused || selected) Color.White else Color.Transparent),
                 )
-                ChipText(text, focused || selected)
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
         }
     }

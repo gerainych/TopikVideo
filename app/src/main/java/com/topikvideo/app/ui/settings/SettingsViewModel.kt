@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.topikvideo.app.data.playback.ExternalTorrServerClient
 import com.topikvideo.app.data.player.PlayerCatalog
 import com.topikvideo.app.data.report.ErrorReporter
+import com.topikvideo.app.data.report.FeedbackReporter
 import com.topikvideo.app.data.settings.AppLanguage
 import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.InterfaceMode
@@ -26,7 +27,9 @@ import com.topikvideo.app.data.update.StableReleaseFinder
 import com.topikvideo.app.data.update.UpdateChecker
 import com.topikvideo.app.data.update.UpdateStatus
 import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.di.NetworkErrorLog
 import com.topikvideo.app.di.NetworkModule
+import com.topikvideo.app.log.ErrorLogManager
 import com.topikvideo.app.torrent.EngineStatus
 import com.topikvideo.app.torrent.TorrentEngineState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +86,10 @@ data class SettingsUiState(
     val rollingBack: Boolean = false,
     val aboutVisible: Boolean = false,
     val supportVisible: Boolean = false,
+    /** Диалог «Написать разработчику». */
+    val feedbackVisible: Boolean = false,
+    val feedbackSending: Boolean = false,
+    val feedbackMessage: String? = null,
     /** Установленные на устройстве внешние плееры. */
     val installedPlayers: List<PlayerType> = emptyList(),
     /** Статус установки компонентов: true — установлен. */
@@ -327,6 +334,12 @@ class SettingsViewModel(
     /** Отправка отчёта разработчику (накопительный лог ошибок + данные устройства). */
     fun sendReport() {
         if (_uiState.value.sendingReport) return
+        // Отправляем только при наличии реальных ошибок: пустой лог — отчёт не нужен.
+        val hasErrors = !ErrorLogManager.read().isNullOrBlank() || NetworkErrorLog.snapshot().isNotEmpty()
+        if (!hasErrors) {
+            _uiState.update { it.copy(reportMessage = "Ошибок не обнаружено — отчёт не требуется") }
+            return
+        }
         _uiState.update { it.copy(sendingReport = true, reportMessage = "Отправка…") }
         viewModelScope.launch {
             val settings = runCatching { settingsRepository.settings.first() }.getOrNull() ?: AppSettings()
@@ -571,6 +584,32 @@ class SettingsViewModel(
     fun openSupport() = _uiState.update { it.copy(supportVisible = true) }
 
     fun closeSupport() = _uiState.update { it.copy(supportVisible = false) }
+
+    /** Открывает диалог «Написать разработчику». */
+    fun openFeedback() = _uiState.update { it.copy(feedbackVisible = true, feedbackMessage = null) }
+
+    fun closeFeedback() = _uiState.update {
+        it.copy(feedbackVisible = false, feedbackSending = false, feedbackMessage = null)
+    }
+
+    /** Скрытая фоновая отправка сообщения разработчику через прокси-воркер. */
+    fun sendFeedback(text: String) {
+        if (_uiState.value.feedbackSending || text.isBlank()) return
+        _uiState.update { it.copy(feedbackSending = true, feedbackMessage = null) }
+        viewModelScope.launch {
+            val ok = FeedbackReporter.send(NetworkModule.okHttpClient, text)
+            _uiState.update {
+                it.copy(
+                    feedbackSending = false,
+                    feedbackMessage = if (ok) {
+                        "Сообщение отправлено разработчику"
+                    } else {
+                        "Не удалось отправить сообщение. Проверьте соединение и повторите"
+                    },
+                )
+            }
+        }
+    }
 
     private fun setUpdateMessage(text: String, failed: Boolean) {
         _uiState.update { it.copy(updateMessage = text, updateFailed = failed) }

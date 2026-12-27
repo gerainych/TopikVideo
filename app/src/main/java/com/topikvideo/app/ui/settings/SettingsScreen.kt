@@ -91,8 +91,18 @@ fun SettingsScreen(
         }
     }
 
-    if (state.aboutVisible) AboutDialog(onDismiss = viewModel::closeAbout)
+    if (state.aboutVisible) {
+        AboutDialog(onDismiss = viewModel::closeAbout, onWriteToDeveloper = viewModel::openFeedback)
+    }
     if (state.supportVisible) SupportDialog(onDismiss = viewModel::closeSupport)
+    if (state.feedbackVisible) {
+        FeedbackDialog(
+            sending = state.feedbackSending,
+            result = state.feedbackMessage,
+            onSend = viewModel::sendFeedback,
+            onDismiss = viewModel::closeFeedback,
+        )
+    }
     state.rollbackVersion?.takeIf { state.rollbackVisible }?.let { version ->
         RollbackDialog(
             version = version,
@@ -296,27 +306,27 @@ private fun ClassicHeaderPlaque(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(TopikColors.Accent)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .background(Color(0xFF1565C0))
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = TopikColors.AccentOn,
+            style = MaterialTheme.typography.headlineSmall,
+            color = Color.White,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = AppVersion.short,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TopikColors.AccentOn,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
         )
         Spacer(Modifier.width(10.dp))
         Text(
             text = BuildConfig.BUILD_DATE,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TopikColors.AccentOn,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
         )
     }
 }
@@ -470,10 +480,15 @@ private fun AboutTab(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TvButton(
+                    text = "Написать разработчику",
+                    onClick = viewModel::openFeedback,
+                    modifier = Modifier.fillMaxWidth(),
+                    primary = true,
+                )
+                TvButton(
                     text = strings.support,
                     onClick = viewModel::openSupport,
                     modifier = Modifier.fillMaxWidth(),
-                    primary = true,
                 )
             }
         }
@@ -492,6 +507,53 @@ private fun AboutTab(
 
 @Composable
 private fun PlayerTab(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    strings: com.topikvideo.app.data.settings.AppStrings,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Плашка-предупреждение о встроенном плеере — в обоих режимах меню.
+        PlayerNotice()
+        if (LocalButtonStyle.current == ButtonStyle.CLASSIC) {
+            ClassicPlayerTab(state, viewModel, strings)
+        } else {
+            ModernPlayerTab(state, viewModel, strings)
+        }
+    }
+}
+
+/** Контрастная информационная плашка о преимуществах встроенного плеера. */
+@Composable
+private fun PlayerNotice() {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color(0xFF14315E))
+            .border(1.dp, Color(0xFF5B8DEF), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = "ⓘ",
+            style = MaterialTheme.typography.titleLarge,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = "Внимание: гарантированно стабильная работа, точное сохранение тайм-кодов и автопереход серий " +
+                "обеспечиваются только во встроенном плеере TopikVideo. При использовании сторонних плееров " +
+                "(Vimu / Just Player) возможны ограничения на уровне их API.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = Color.White,
+        )
+    }
+}
+
+@Composable
+private fun ModernPlayerTab(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
     strings: com.topikvideo.app.data.settings.AppStrings,
@@ -567,6 +629,100 @@ private fun PlayerTab(
                     )
                 }
                 Spacer(Modifier.height(2.dp))
+                SettingsLockableField(
+                    value = state.vimuApkUrl,
+                    onValueChange = viewModel::onVimuApkUrlChange,
+                    label = "Ссылка на APK Vimu (необязательно)",
+                    placeholder = "Пусто — открыть Play Store",
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+                state.installMessage?.let { message ->
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TopikColors.TextSecondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Классический режим вкладки «Проигрыватель»: компактные радиокнопки, чекбокс и одна строка установки. */
+@Composable
+private fun ClassicPlayerTab(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    strings: com.topikvideo.app.data.settings.AppStrings,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Группа «Плеер по умолчанию»: радиокнопки ◉/○ сеткой 2x2.
+        SettingsSection(
+            title = strings.defaultPlayer,
+            subtitle = "Текущий: ${PlayerCatalog.displayName(state.preferredPlayer)}.",
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SELECTABLE_PLAYERS.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { type ->
+                            ClassicRadioOption(
+                                text = PlayerCatalog.displayName(type),
+                                selected = state.preferredPlayer == type,
+                                onClick = { viewModel.selectPlayer(type) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        // Группа «Язык звуковых дорожек».
+        SettingsSection(
+            title = strings.audioLanguage,
+            subtitle = "Формат, выбранный здесь, применяется к автовыбору раздачи и аудиодорожки.",
+        ) {
+            val options = state.audioOptions
+            ExpandingList(
+                title = "Язык по умолчанию",
+                options = options,
+                selected = options.firstOrNull { it.key == state.audioLanguage } ?: options.first(),
+                label = { it.label },
+                onSelect = { viewModel.selectAudioLanguage(it.key) },
+            )
+        }
+
+        // Группа «Параметры»: компактный чекбокс.
+        SettingsSection(title = "Параметры", subtitle = "Поведение встроенного плеера.") {
+            ClassicCheckOption(
+                text = strings.autoplayNext,
+                checked = state.autoplayNextEpisode,
+                onClick = { viewModel.setAutoplayNext(!state.autoplayNextEpisode) },
+            )
+        }
+
+        // Группа «Установка компонентов»: кнопки компактно в одну строку.
+        SettingsSection(
+            title = strings.components,
+            subtitle = "Установите TorrServer и плееры одной строкой.",
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InstallableComponent.entries.forEach { component ->
+                        TvButton(
+                            text = component.title,
+                            enabled = state.installingComponent != component,
+                            primary = state.componentStatus[component] != true,
+                            onClick = { viewModel.installComponent(component) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
                 SettingsLockableField(
                     value = state.vimuApkUrl,
                     onValueChange = viewModel::onVimuApkUrlChange,

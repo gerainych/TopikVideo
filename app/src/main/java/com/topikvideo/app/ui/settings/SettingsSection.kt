@@ -144,13 +144,13 @@ private fun GroupSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, TopikColors.Outline, RoundedCornerShape(4.dp))
+                .border(1.dp, Color(0xFFBFC6D2), RoundedCornerShape(4.dp))
                 .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp),
         ) {
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = TopikColors.TextSecondary,
+                color = Color(0xFFC7CEDA),
             )
             Spacer(Modifier.height(10.dp))
             content()
@@ -158,8 +158,8 @@ private fun GroupSection(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = TopikColors.TextPrimary,
-            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .offset(x = 12.dp, y = 2.dp)

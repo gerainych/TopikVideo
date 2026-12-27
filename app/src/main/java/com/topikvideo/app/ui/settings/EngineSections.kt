@@ -12,11 +12,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.topikvideo.app.data.settings.AppSettings
+import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.settings.LocalAppStrings
 import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.components.TvChip
+import com.topikvideo.app.ui.theme.LocalButtonStyle
 
 /** Переключатель «Торрент-движок» и адрес TorrServer (сохраняется мгновенно). */
 @Composable
@@ -103,12 +105,22 @@ fun ScaleSection(selected: Int, onSelect: (Int) -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AppSettings.UI_SCALE_OPTIONS.forEach { percent ->
-                TvChip(
-                    text = "$percent%",
-                    selected = selected == percent,
-                    onClick = { onSelect(percent) },
-                    modifier = Modifier.weight(1f),
-                )
+                // Классическое меню: горизонтальный ряд радиокнопок ◉/○ с крупным белым шрифтом.
+                if (LocalButtonStyle.current == ButtonStyle.CLASSIC) {
+                    ClassicScaleOption(
+                        percent = percent,
+                        selected = selected == percent,
+                        onClick = { onSelect(percent) },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    TvChip(
+                        text = "$percent%",
+                        selected = selected == percent,
+                        onClick = { onSelect(percent) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
