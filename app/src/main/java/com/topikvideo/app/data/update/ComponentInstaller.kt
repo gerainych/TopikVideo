@@ -30,7 +30,7 @@ data class ComponentDownload(val url: String, val fileName: String)
  */
 object ComponentInstaller {
 
-    private const val TORRSERVER_REPO = "YouROK/TorrServer"
+    private const val TORRSERVER_REPO = "YouROK/TorrServer_android"
     private const val JUST_PLAYER_REPO = "Moneytoo/Player"
     private const val VIMU_PACKAGE = "app.vimu.media"
 
@@ -65,7 +65,7 @@ object ComponentInstaller {
         onProgress: (Int) -> Unit,
     ): Boolean {
         val download = when (component) {
-            InstallableComponent.TORRSERVER -> latestGitHubApk(client, TORRSERVER_REPO, ::pickTorrServer)
+            InstallableComponent.TORRSERVER -> latestTorrServerApk(client)
             InstallableComponent.JUST_PLAYER -> latestGitHubApk(client, JUST_PLAYER_REPO) { assets ->
                 assets.firstOrNull { it.name.endsWith(".apk", true) }
             }
@@ -105,6 +105,25 @@ object ComponentInstaller {
     private fun pickByTokens(assets: List<Asset>, tokens: List<String>): Asset? {
         val matched = assets.filter { asset -> tokens.any { asset.name.contains(it, true) } }
         return matched.firstOrNull { it.name.endsWith(".apk", true) } ?: matched.firstOrNull()
+    }
+
+    /**
+     * Скачивает APK TorrServer: сначала пробует assets последнего релиза,
+     * при пустом/недоступном списке — запасной прямой URL через воркер.
+     */
+    private suspend fun latestTorrServerApk(client: OkHttpClient): ComponentDownload =
+        runCatching { latestGitHubApk(client, TORRSERVER_REPO, ::pickTorrServer) }
+            .getOrElse { fallbackTorrServerApk() }
+
+    /** Запасной прямой URL: релиз `latest` через прокси-воркер `/gh-dl/`. */
+    private fun fallbackTorrServerApk(): ComponentDownload {
+        val arm64 = Build.SUPPORTED_ABIS.any { it.contains("arm64", true) }
+        val abi = if (arm64) "arm64" else "arm7"
+        val name = "TorrServer-android-$abi.apk"
+        val url = GitHubProxy.download(
+            "https://github.com/$TORRSERVER_REPO/releases/latest/download/$name",
+        )
+        return ComponentDownload(url, name)
     }
 
     private suspend fun latestGitHubApk(

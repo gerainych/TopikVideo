@@ -38,7 +38,7 @@ fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
             )
             PlayerOptionCard(
                 title = "Встроенный",
-                description = "Без внешних приложений, но расходует больше памяти.",
+                description = "(экспериментальный, рекомендуется TorrServer) Без внешних приложений, но расходует больше памяти.",
                 selected = state.torrentEngine == TorrentEngineType.INTERNAL,
                 onClick = { viewModel.selectEngine(TorrentEngineType.INTERNAL) },
                 modifier = Modifier.weight(1f),
