@@ -59,6 +59,7 @@ data class SettingsUiState(
     val torrentEngine: TorrentEngineType = TorrentEngineType.EXTERNAL,
     val torrentSearchMode: TorrentSearchMode = TorrentSearchMode.BUILTIN,
     val torrServerUrl: String = AppSettings.DEFAULT_TORRSERVER_URL,
+    val builtinEnginePort: String = AppSettings.DEFAULT_BUILTIN_PORT,
     val interfaceMode: InterfaceMode = InterfaceMode.PERFORMANCE,
     val uiScalePercent: Int = AppSettings.DEFAULT_UI_SCALE,
     val uiLanguage: AppLanguage = AppLanguage.DEFAULT,
@@ -139,6 +140,7 @@ class SettingsViewModel(
                     torrentEngine = settings.torrentEngine,
                     torrentSearchMode = settings.torrentSearchMode,
                     torrServerUrl = settings.torrServerUrl,
+                    builtinEnginePort = settings.builtinEnginePort,
                     interfaceMode = settings.interfaceMode,
                     uiScalePercent = settings.uiScalePercent,
                     uiLanguage = settings.uiLanguage,
@@ -204,6 +206,13 @@ class SettingsViewModel(
         val clean = value.take(MAX_FIELD_LENGTH)
         _uiState.update { it.copy(torrServerUrl = clean, message = null) }
         persist { settingsRepository.updateTorrServerUrl(clean) }
+    }
+
+    /** Порт/параметры встроенного торрент-движка (сохраняется мгновенно). */
+    fun onBuiltinEnginePortChange(value: String) {
+        val clean = value.take(MAX_FIELD_LENGTH)
+        _uiState.update { it.copy(builtinEnginePort = clean, message = null) }
+        persist { settingsRepository.setBuiltinEnginePort(clean) }
     }
 
     fun onVimuApkUrlChange(value: String) {

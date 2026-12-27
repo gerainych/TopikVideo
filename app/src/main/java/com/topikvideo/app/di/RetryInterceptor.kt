@@ -12,6 +12,11 @@ import okhttp3.Response
  */
 class RetryInterceptor(private val maxRetries: Int = 3) : Interceptor {
 
+    private companion object {
+        /** Совпадает с TorrentSearchSource.NO_ERROR_LOG_HEADER. */
+        const val NO_ERROR_LOG_HEADER = "X-TopikVideo-No-Error-Log"
+    }
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         var lastError: IOException? = null
@@ -26,7 +31,11 @@ class RetryInterceptor(private val maxRetries: Int = 3) : Interceptor {
                 return response
             } catch (error: IOException) {
                 lastError = error
-                NetworkErrorLog.record("${request.url.encodedPath}: ${error.javaClass.simpleName}: ${error.message}")
+                // Источники с кластером зеркал помечают запросы заголовком: падение одного
+                // зеркала не пишем в ToViRep.txt, если другое вернуло результаты.
+                if (request.header(NO_ERROR_LOG_HEADER) == null) {
+                    NetworkErrorLog.record("${request.url.encodedPath}: ${error.javaClass.simpleName}: ${error.message}")
+                }
                 if (attempt >= maxRetries) throw error
             }
         }

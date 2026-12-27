@@ -428,6 +428,12 @@ private fun GeneralTab(
                     onClick = viewModel::openAbout,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // Прямая форма обратной связи доступна и в современном виде настроек.
+                TvButton(
+                    text = "Написать разработчику",
+                    onClick = viewModel::openFeedback,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 TvButton(
                     text = strings.support,
                     onClick = viewModel::openSupport,

@@ -1,6 +1,7 @@
 package com.topikvideo.app.data.torznab
 
 import com.topikvideo.app.domain.model.MediaType
+import com.topikvideo.app.log.ErrorLogManager
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -16,6 +17,12 @@ class JacredSource(
     httpClient: OkHttpClient,
     private val json: Json,
 ) : TorrentSearchSource(httpClient, "JacRed") {
+
+    // JacRed рвёт поток при переиспользовании keep-alive соединения: закрываем соединение после ответа.
+    protected override val closeConnection: Boolean get() = true
+
+    // Неудача одного зеркала не считается ошибкой: в ToViRep.txt пишем только при отказе всех.
+    protected override val suppressNetworkErrorLog: Boolean get() = true
 
     override suspend fun search(query: String, year: Int?, type: MediaType): List<TorznabItem> {
         val terms = listOfNotNull(query.trim(), year?.toString()).joinToString(" ")
@@ -37,6 +44,8 @@ class JacredSource(
                 lastError = error
             }
         }
+        // В ToViRep.txt пишем только если НИ ОДНО зеркало не ответило результатами.
+        lastError?.let { ErrorLogManager.log("jacred", "Все зеркала JacRed недоступны", it) }
         throw lastError ?: IllegalStateException("JacRed недоступен")
     }
 
@@ -56,13 +65,13 @@ class JacredSource(
     }
 
     private companion object {
-        /** Кластер зеркал JacRed. */
+        /** Кластер зеркал JacRed: сначала более стабильные, нестабильный jacred.xyz — в конце. */
         val MIRRORS = listOf(
-            "https://jacred.xyz",
             "https://jac.red",
             "https://jacred.pro",
             "https://jr.maxvol.pro",
             "https://jacred.ru",
+            "https://jacred.xyz",
         )
     }
 }

@@ -64,6 +64,19 @@ fun EngineSection(state: SettingsUiState, viewModel: SettingsViewModel) {
             }
             Spacer(Modifier.height(6.dp))
             SettingsMessageText(state.message)
+        } else {
+            // Встроенный движок: строка ввода порта/параметров (не выглядит «пустым»).
+            Spacer(Modifier.height(8.dp))
+            SettingsLockableField(
+                value = state.builtinEnginePort,
+                onValueChange = viewModel::onBuiltinEnginePortChange,
+                label = "Порт встроенного движка",
+                placeholder = AppSettings.DEFAULT_BUILTIN_PORT,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            )
+            Spacer(Modifier.height(6.dp))
+            SettingsMessageText(state.message)
         }
     }
 }

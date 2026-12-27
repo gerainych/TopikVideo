@@ -76,6 +76,11 @@ class SettingsRepository(context: Context) {
         edit { prefs -> prefs[Keys.TORRSERVER_URL] = value.trim() }
     }
 
+    /** Порт/параметры встроенного торрент-движка. */
+    suspend fun setBuiltinEnginePort(value: String) {
+        edit { prefs -> prefs[Keys.BUILTIN_ENGINE_PORT] = value.trim() }
+    }
+
     suspend fun setInterfaceMode(mode: InterfaceMode) {
         edit { prefs -> prefs[Keys.INTERFACE_MODE] = mode.name }
     }
@@ -166,6 +171,9 @@ class SettingsRepository(context: Context) {
         torrServerUrl = this[Keys.TORRSERVER_URL]
             ?.takeIf { it.isNotBlank() }
             ?: AppSettings.DEFAULT_TORRSERVER_URL,
+        builtinEnginePort = this[Keys.BUILTIN_ENGINE_PORT]
+            ?.takeIf { it.isNotBlank() }
+            ?: AppSettings.DEFAULT_BUILTIN_PORT,
         torrentSearchMode = parseSearchMode(this[Keys.TORRENT_SEARCH_MODE]),
         interfaceMode = InterfaceMode.entries.firstOrNull { it.name == this[Keys.INTERFACE_MODE] }
             ?: InterfaceMode.PERFORMANCE,
@@ -219,6 +227,7 @@ class SettingsRepository(context: Context) {
         val PREFERRED_PLAYER = stringPreferencesKey("preferred_player")
         val TORRENT_ENGINE = stringPreferencesKey("torrent_engine")
         val TORRSERVER_URL = stringPreferencesKey("torrserver_url")
+        val BUILTIN_ENGINE_PORT = stringPreferencesKey("builtin_engine_port")
         val TORRENT_SEARCH_MODE = stringPreferencesKey("torrent_search_mode")
         val INTERFACE_MODE = stringPreferencesKey("interface_mode")
         val UI_SCALE_PERCENT = intPreferencesKey("ui_scale_percent")

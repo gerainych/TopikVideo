@@ -9,14 +9,19 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Накопительный файл сбора ошибок (filesDir/error_log.txt).
+ * Накопительный файл сбора ошибок (filesDir/ToViRep.txt).
  *
  * Сюда попадают сетевые сбои, ошибки плееров, SpeechRecognizer и необработанные
  * исключения. Размер ограничен 100 КБ: при переполнении старые записи отбрасываются.
+ * Старое имя error_log.txt автоматически переносится в ToViRep.txt при старте.
  */
 object ErrorLogManager {
 
-    private const val FILE_NAME = "error_log.txt"
+    private const val FILE_NAME = "ToViRep.txt"
+
+    /** Прежнее имя накопительного файла: переносится в [FILE_NAME] при старте. */
+    private const val LEGACY_FILE_NAME = "error_log.txt"
+
     private const val MAX_BYTES = 100 * 1024
 
     @Volatile
@@ -26,6 +31,23 @@ object ErrorLogManager {
 
     fun install(context: Context) {
         appContext = context.applicationContext
+        migrateLegacyFile(context.applicationContext)
+    }
+
+    /** Переносит содержимое старого error_log.txt в ToViRep.txt и удаляет прежний файл. */
+    private fun migrateLegacyFile(context: Context) {
+        runCatching {
+            val legacy = File(context.filesDir, LEGACY_FILE_NAME)
+            if (!legacy.exists()) return
+            val target = File(context.filesDir, FILE_NAME)
+            val legacyText = legacy.readText()
+            if (target.exists()) {
+                target.appendText(legacyText)
+            } else {
+                target.writeText(legacyText)
+            }
+            legacy.delete()
+        }
     }
 
     /** Добавляет запись с меткой времени и версией приложения. */

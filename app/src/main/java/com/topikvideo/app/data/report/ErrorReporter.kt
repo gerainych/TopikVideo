@@ -26,6 +26,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 object ErrorReporter {
 
     private const val ENDPOINT = "https://round-mouse-5b42.gerainych.workers.dev/report"
+
+    /** Имя накопительного файла ошибок, которое указывается в отчёте. */
+    private const val LOG_FILE_NAME = "ToViRep.txt"
+
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
     suspend fun send(
@@ -44,7 +48,9 @@ object ErrorReporter {
                 player = settings.preferredPlayer.name,
                 networkErrors = NetworkErrorLog.snapshot(),
                 crash = CrashReporter.read(context),
+                // Данные накопительного лога ошибок ToViRep.txt + имя файла для разработчика.
                 errorLog = ErrorLogManager.read(),
+                logFileName = LOG_FILE_NAME,
             )
             val body = NetworkModule.json.encodeToString(Report.serializer(), payload).toRequestBody(JSON_MEDIA)
             val request = Request.Builder()
@@ -73,5 +79,7 @@ object ErrorReporter {
         val networkErrors: List<String>,
         val crash: String?,
         val errorLog: String? = null,
+        /** Имя файла накопительного лога ошибок (ToViRep.txt). */
+        val logFileName: String = "ToViRep.txt",
     )
 }

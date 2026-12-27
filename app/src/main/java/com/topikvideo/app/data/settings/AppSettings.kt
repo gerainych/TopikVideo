@@ -81,6 +81,8 @@ data class AppSettings(
     val preferredPlayer: PlayerType = PlayerType.ASK,
     val torrentEngine: TorrentEngineType = TorrentEngineType.EXTERNAL,
     val torrServerUrl: String = DEFAULT_TORRSERVER_URL,
+    /** Порт/параметры встроенного торрент-движка (локальный HTTP-сервер). */
+    val builtinEnginePort: String = DEFAULT_BUILTIN_PORT,
     val torrentSearchMode: TorrentSearchMode = TorrentSearchMode.BUILTIN,
     val interfaceMode: InterfaceMode = InterfaceMode.PERFORMANCE,
     /** Масштаб интерфейса в процентах (100 — как есть). */
@@ -116,6 +118,9 @@ data class AppSettings(
 
     companion object {
         const val DEFAULT_TORRSERVER_URL = "http://127.0.0.1:8091"
+
+        /** Порт встроенного движка по умолчанию (локальный HTTP-сервер). */
+        const val DEFAULT_BUILTIN_PORT = "8090"
 
         /** Доступные ступени масштаба интерфейса (в процентах). */
         val UI_SCALE_OPTIONS = listOf(80, 90, 100, 110, 125)

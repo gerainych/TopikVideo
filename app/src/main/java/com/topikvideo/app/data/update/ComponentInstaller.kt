@@ -3,6 +3,7 @@ package com.topikvideo.app.data.update
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,11 +82,29 @@ object ComponentInstaller {
         return ApkInstaller.install(context, apk)
     }
 
+    /**
+     * Выбирает APK TorrServer под архитектуру устройства ([Build.SUPPORTED_ABIS]).
+     * Сначала ищет имя с нужным ABI и расширением `.apk`, затем — просто с нужным ABI
+     * (часть релизов TorrServer отдаёт файлы без расширения).
+     */
     private fun pickTorrServer(assets: List<Asset>): Asset? {
-        val apks = assets.filter { it.name.endsWith(".apk", true) }
-        return apks.firstOrNull { it.name.contains("arm64", true) }
-            ?: apks.firstOrNull { it.name.contains("arm", true) && !it.name.contains("x86", true) }
-            ?: apks.firstOrNull()
+        val arm64 = Build.SUPPORTED_ABIS.any { it.contains("arm64", true) }
+        val androidAssets = assets.filter { it.name.contains("android", true) }
+        if (androidAssets.isEmpty()) {
+            return assets.firstOrNull { it.name.endsWith(".apk", true) } ?: assets.firstOrNull()
+        }
+        val primary = if (arm64) listOf("arm64") else listOf("arm7", "armeabi")
+        val secondary = if (arm64) listOf("arm7", "armeabi") else listOf("arm64")
+        return pickByTokens(androidAssets, primary)
+            ?: pickByTokens(androidAssets, secondary)
+            ?: androidAssets.firstOrNull { it.name.endsWith(".apk", true) }
+            ?: androidAssets.firstOrNull()
+    }
+
+    /** APK с любым из [tokens] в имени: приоритет — файл с расширением `.apk`. */
+    private fun pickByTokens(assets: List<Asset>, tokens: List<String>): Asset? {
+        val matched = assets.filter { asset -> tokens.any { asset.name.contains(it, true) } }
+        return matched.firstOrNull { it.name.endsWith(".apk", true) } ?: matched.firstOrNull()
     }
 
     private suspend fun latestGitHubApk(
