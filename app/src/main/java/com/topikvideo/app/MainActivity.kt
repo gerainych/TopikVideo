@@ -1,5 +1,9 @@
 package com.topikvideo.app
 
+import android.app.UiModeManager
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -29,6 +33,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // На смартфонах/планшетах разворачиваем в горизонтальный режим; Android TV не трогаем.
+        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        if (uiModeManager?.currentModeType != Configuration.UI_MODE_TYPE_TELEVISION) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
         setContent {
             TopikTheme {
                 var report by remember { mutableStateOf(CrashReporter.read(this)) }

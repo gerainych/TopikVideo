@@ -21,7 +21,18 @@ object EpisodeFilePicker {
     /** @return индекс файла; без [episode] или совпадений — самый большой файл, -1 — список пуст. */
     fun pick(files: List<VideoFile>, episode: EpisodeRef?): Int {
         val found = episode?.let { wanted -> find(files, wanted) }
-        return (found ?: files.maxByOrNull { it.size })?.index ?: -1
+        if (found != null) return found.index
+        // Главный видеофайл — наибольший по размеру, без sample/трейлеров и служебных файлов.
+        val main = files.filterNot { isJunk(it.path) }.ifEmpty { files }
+            .maxByOrNull { it.size }
+        return main?.index ?: -1
+    }
+
+    /** Служебные/пробные файлы, которые не являются основным видео. */
+    private fun isJunk(path: String): Boolean {
+        val name = path.substringAfterLast('/').substringAfterLast('\\').lowercase()
+        return "sample" in name || "trailer" in name ||
+            name.startsWith("rarbg") || "readme" in name
     }
 
     private fun matches(path: String, wanted: EpisodeRef): Boolean {

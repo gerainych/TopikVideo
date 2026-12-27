@@ -10,17 +10,22 @@ import com.topikvideo.app.domain.model.VideoQuality
  * Разрешение по умолчанию: 1080p (быстрый старт, лёгкая нагрузка на ТВ),
  * если 1080p нет — 720p, затем 4K.
  *
- * Внутри разрешения приоритет — скорость потока при низкой нагрузке на память и Wi-Fi ТВ:
- *  - мягкий приоритет раздачам с русской озвучкой (остальные не удаляются);
- *  - для 1080p наивысший приоритет сбалансированным файлам 2.5–4.5 ГБ (идеально 3–4 ГБ)
- *    с seeds >= 8 — дальше сортировка по максимальному числу сидов.
+ * Главный критерий внутри разрешения — максимальное число сидов (seeds): так поток
+ * стартует за 1–2 секунды, как в HD VideoBox. Размер 3–5 ГБ учитывается лишь как
+ * дополнительный фактор при примерно равном высоком числе сидов (seeds >= 30).
+ * Русская озвучка и HDR/DV — мягкие приоритеты при прочих равных.
  */
 object QuickPlaySelector {
 
-    /** Сбалансированный вес: не «полтора гига» и не тяжёлые ремуксы на 15–40 ГБ. */
-    private const val BALANCE_MIN_BYTES = 2_684_354_560L // 2.5 ГБ
-    private const val BALANCE_MAX_BYTES = 4_831_838_208L // 4.5 ГБ
-    private const val BALANCE_MIN_SEEDS = 8
+    /** Высокое число сидов: раздача точно стартует быстро. */
+    private const val HIGH_SEEDS = 30
+
+    /** «Примерно равное» число сидов: в пределах этого допуска от максимума. */
+    private const val SEED_TOLERANCE = 5
+
+    /** Лёгкий файл: быстрый старт при высоком числе сидов. */
+    private const val LIGHT_MIN_BYTES = 3L * 1024 * 1024 * 1024 // 3 ГБ
+    private const val LIGHT_MAX_BYTES = 5L * 1024 * 1024 * 1024 // 5 ГБ
 
     fun best(catalog: ReleaseCatalog): ReleaseOption? {
         val raw = catalog.groups.flatMap { group -> group.voiceovers.flatMap { it.options } }
@@ -31,7 +36,7 @@ object QuickPlaySelector {
 
         val quality = preferredQuality(all)
         val pool = if (quality != null) all.filter { it.quality == quality } else all
-        return pick(pool, quality) ?: mostSeeded(pool)
+        return pick(pool)
     }
 
     /** 1080p по умолчанию, затем 720p, затем 4K; если ничего — любое качество. */
@@ -42,30 +47,22 @@ object QuickPlaySelector {
         else -> null
     }
 
-    private fun pick(pool: List<ReleaseOption>, quality: VideoQuality?): ReleaseOption? {
+    private fun pick(pool: List<ReleaseOption>): ReleaseOption? {
         if (pool.isEmpty()) return null
-        val balanced = { o: ReleaseOption -> o.sizeBytes?.let { it in BALANCE_MIN_BYTES..BALANCE_MAX_BYTES } == true }
-
-        val priorities: List<(ReleaseOption) -> Boolean> = buildList {
-            if (quality == VideoQuality.FULL_HD) {
-                add { it.hasRussian && balanced(it) && it.seeders >= BALANCE_MIN_SEEDS }
-                add { balanced(it) && it.seeders >= BALANCE_MIN_SEEDS }
-                add { it.hasRussian && balanced(it) }
-                add { balanced(it) }
-            }
-            add { it.hasRussian }
-            add { true }
+        val maxSeeds = pool.maxOf { it.seeders }
+        // Лидеры по числу сидов — основа быстрого старта.
+        val leaders = pool.filter { it.seeders >= maxSeeds - SEED_TOLERANCE }
+        // При высоком числе сидов лёгкий файл 3–5 ГБ стартует быстрее тяжёлого ремукса.
+        if (maxSeeds >= HIGH_SEEDS) {
+            leaders.firstOrNull { it.seeders >= HIGH_SEEDS && balanced(it) }?.let { return it }
         }
-
-        for (priority in priorities) {
-            val subset = pool.filter(priority)
-            if (subset.isNotEmpty()) return mostSeeded(subset)
-        }
-        return null
+        return leaders.sortedWith(
+            compareByDescending<ReleaseOption> { it.hasRussian }
+                .thenByDescending { it.seeders }
+                .thenByDescending { it.hdr || it.dolbyVision },
+        ).first()
     }
 
-    private fun mostSeeded(options: List<ReleaseOption>): ReleaseOption? =
-        options.maxWithOrNull(
-            compareBy({ it.seeders }, { if (it.hdr || it.dolbyVision) 1 else 0 }),
-        )
+    private fun balanced(option: ReleaseOption): Boolean =
+        option.sizeBytes?.let { it in LIGHT_MIN_BYTES..LIGHT_MAX_BYTES } == true
 }

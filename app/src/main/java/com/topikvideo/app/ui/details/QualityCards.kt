@@ -63,10 +63,25 @@ object QualityCards {
         }
     }
 
-    /** Лучшая (самая быстрая) раздача разрешения с приоритетом русской озвучки. */
-    fun best(options: List<ReleaseOption>): ReleaseOption? =
-        options.filter { it.hasRussian }.maxByOrNull { it.seeders }
-            ?: options.maxByOrNull { it.seeders }
+    /** Лучшая (самая быстрая) раздача разрешения: максимум сидов, при высоком числе — лёгкий файл 3–5 ГБ. */
+    fun best(options: List<ReleaseOption>): ReleaseOption? {
+        if (options.isEmpty()) return null
+        val maxSeeds = options.maxOf { it.seeders }
+        val leaders = options.filter { it.seeders >= maxSeeds - SEED_TOLERANCE }
+        if (maxSeeds >= HIGH_SEEDS) {
+            leaders.firstOrNull { it.seeders >= HIGH_SEEDS && light(it) }?.let { return it }
+        }
+        return leaders.filter { it.hasRussian }.maxByOrNull { it.seeders }
+            ?: leaders.maxByOrNull { it.seeders }
+    }
+
+    private const val HIGH_SEEDS = 30
+    private const val SEED_TOLERANCE = 5
+    private const val LIGHT_MIN_BYTES = 3L * 1024 * 1024 * 1024
+    private const val LIGHT_MAX_BYTES = 5L * 1024 * 1024 * 1024
+
+    private fun light(option: ReleaseOption): Boolean =
+        option.sizeBytes?.let { it in LIGHT_MIN_BYTES..LIGHT_MAX_BYTES } == true
 }
 
 /** Горизонтальный ряд из трёх кнопок качества с удобным фокусом D-Pad. */

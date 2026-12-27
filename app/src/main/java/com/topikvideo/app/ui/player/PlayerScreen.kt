@@ -39,7 +39,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import com.topikvideo.app.data.settings.PlayerSkin
@@ -80,11 +82,20 @@ fun PlayerScreen(
     // один selector не инициализируется повторно при рекомпозиции Compose.
     val bundle = remember(playback.url) {
         val selector = DefaultTrackSelector(context)
-        val player = ExoPlayer.Builder(context).setTrackSelector(selector).build().apply {
-            setMediaItem(MediaItem.fromUri(playback.url), playback.startPositionMs.coerceAtLeast(0L))
-            prepare()
-            playWhenReady = true
-        }
+        // HTTP-источник с увеличенными таймаутами и редиректами между протоколами (TorrServer/онлайн).
+        val dataSourceFactory = DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(30_000)
+            .setReadTimeoutMs(30_000)
+            .setAllowCrossProtocolRedirects(true)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+        val player = ExoPlayer.Builder(context)
+            .setTrackSelector(selector)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build().apply {
+                setMediaItem(MediaItem.fromUri(playback.url), playback.startPositionMs.coerceAtLeast(0L))
+                prepare()
+                playWhenReady = true
+            }
         PlayerBundle(player, selector)
     }
     val player = bundle.player
@@ -168,8 +179,25 @@ fun PlayerScreen(
     }
 
     DisposableEffect(player) {
+        var retryAttempts = 0
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                // Сетевой таймаут/Source error: до 2 автоповторов, не прерывая индикатор загрузки.
+                val networkish = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
+                    error.cause is java.io.IOException
+                if (networkish && retryAttempts < 2) {
+                    retryAttempts++
+                    ErrorLogManager.log("player", "Сетевой сбой, повтор $retryAttempts/2", error)
+                    showLoading = true
+                    AppGraph.appScope.launch {
+                        delay(1500L)
+                        player.prepare()
+                        player.play()
+                    }
+                    return
+                }
                 failed = true
                 ErrorLogManager.log("player", "Ошибка воспроизведения", error)
             }
