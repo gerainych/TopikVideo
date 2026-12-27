@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.torrent.EngineStatus
+import com.topikvideo.app.ui.theme.LocalButtonStyle
 import com.topikvideo.app.ui.theme.TopikColors
 
 /** Заголовок экрана «Настройки» и бейдж состояния движка. */
@@ -99,6 +101,26 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Стиль «Классическое меню»: секции без карточной рамки — чистые строки.
+    if (LocalButtonStyle.current == ButtonStyle.MENU) {
+        Column(modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = TopikColors.TextPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TopikColors.TextSecondary,
+            )
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+        return
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),

@@ -19,7 +19,8 @@ abstract class HistoryDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): HistoryDatabase =
             Room.databaseBuilder(context, HistoryDatabase::class.java, "topik_history.db")
-                .fallbackToDestructiveMigration(dropAllTables = true)
+                // Безопасные миграции: история просмотра и избранное сохраняются при обновлениях.
+                .addMigrations(*HistoryMigrations.ALL)
                 .build()
     }
 }

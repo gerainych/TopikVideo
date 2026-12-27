@@ -6,6 +6,7 @@ import coil.Coil
 import com.topikvideo.app.data.history.FavoritesRepository
 import com.topikvideo.app.data.history.HistoryDatabase
 import com.topikvideo.app.data.history.HistoryRepository
+import com.topikvideo.app.data.history.UserBackupManager
 import com.topikvideo.app.data.media.MediaRepository
 import com.topikvideo.app.data.online.OnlineStreamRepository
 import com.topikvideo.app.data.playback.ExternalTorrServerClient
@@ -35,6 +36,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -156,6 +158,7 @@ object AppGraph {
             val historyDatabase = HistoryDatabase.create(appContext)
             historyRepository = HistoryRepository(historyDatabase.historyDao())
             favoritesRepository = FavoritesRepository(historyDatabase.favoritesDao())
+            startUserBackup()
             initialized = true
         }
     }
@@ -195,6 +198,23 @@ object AppGraph {
             Log.e(TAG, "Не удалось прочитать стиль кнопок", error)
             emit(ButtonStyle.MODERN)
         }
+
+    /**
+     * JSON-бэкап истории просмотра (тайм-кодов) и избранного: сначала восстанавливаем при пустой
+     * базе, затем пишем файл при каждом изменении таблиц — данные переживают обновление приложения.
+     */
+    private fun startUserBackup() {
+        val backup = UserBackupManager(appContext)
+        appScope.launch {
+            backup.restoreIfNeeded(historyRepository, favoritesRepository)
+            combine(
+                historyRepository.watchHistory,
+                historyRepository.watchProgress,
+                favoritesRepository.favorites,
+            ) { watch, progress, favorites -> Triple(watch, progress, favorites) }
+                .collect { (watch, progress, favorites) -> backup.write(watch, progress, favorites) }
+        }
+    }
 
     /** Фоновые задачи старта. Торрент-движок и локальный сервер здесь не запускаются. */
     fun startBackgroundServices() {

@@ -22,4 +22,10 @@ interface FavoritesDao {
 
     @Query("DELETE FROM favorites WHERE `key` = :key")
     suspend fun delete(key: String)
+
+    @Query("SELECT * FROM favorites")
+    suspend fun allFavorites(): List<FavoriteEntity>
+
+    @Query("SELECT COUNT(*) FROM favorites")
+    suspend fun countFavorites(): Int
 }

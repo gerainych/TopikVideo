@@ -1,18 +1,25 @@
 package com.topikvideo.app.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,7 +80,7 @@ private fun ModernButton(
     }
 }
 
-/** Строгая «клавиатурная» кнопка: тонкая обводка, малое скругление, объёмная тень. */
+/** Объёмная «клавиатурная» кнопка: 3D-кейкап с бликом, нижней гранью и утапливанием при нажатии. */
 @Composable
 private fun KeyboardButton(
     text: String,
@@ -86,36 +92,64 @@ private fun KeyboardButton(
     var focused by remember { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val offsetY by animateFloatAsState(if (pressed) 2f else 0f, label = "keyPress")
+    val offsetY by animateFloatAsState(if (pressed) 3f else 0f, label = "keyPress")
     val shape = RoundedCornerShape(6.dp)
-    val background = when {
+    val keyColor = when {
         !enabled -> TopikColors.Outline
         primary -> TopikColors.Accent
         else -> TopikColors.FieldBackground
     }
-    Surface(
-        modifier = modifier
-            .onFocusChanged { focused = it.isFocused }
-            .graphicsLayer { translationY = offsetY }
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick,
-            ),
-        shape = shape,
-        color = background,
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, if (focused) TopikColors.FocusBorder else TopikColors.Outline),
-    ) {
-        Box(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    val baseColor = when {
+        !enabled -> TopikColors.Outline
+        primary -> Color(0xFFB85710)
+        else -> Color(0xFF0C0E12)
+    }
+    Box(modifier = modifier) {
+        // Объёмное тёмное основание-грань толщиной 4 dp.
+        Box(
+            Modifier
+                .matchParentSize()
+                .offset(y = 4.dp)
+                .clip(shape)
+                .background(baseColor),
+        )
+        Box(
+            modifier = Modifier
+                .graphicsLayer { translationY = offsetY }
+                .onFocusChanged { focused = it.isFocused }
+                .clip(shape)
+                .background(keyColor)
+                .then(
+                    if (focused) {
+                        Modifier.border(2.dp, Color.White, shape)
+                    } else {
+                        Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+                    },
+                )
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Верхний светлый блик кейкапа.
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.22f)),
+            )
             ButtonText(text, primary && enabled, enabled)
         }
     }
 }
 
-/** Классическое меню: строгий пункт без рамки в покое, заливка при фокусе D-Pad. */
+/** Классическое меню: строгая строка на всю ширину с разделителем и полоской-индикатором слева. */
 @Composable
 private fun MenuButton(
     text: String,
@@ -125,34 +159,39 @@ private fun MenuButton(
     enabled: Boolean,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(4.dp)
-    val highlight = primary || focused
-    val background = when {
-        !enabled -> Color.Transparent
-        highlight -> TopikColors.Accent
-        else -> TopikColors.FieldBackground.copy(alpha = 0.35f)
-    }
-    Box(
-        modifier = modifier
-            .shadow(if (focused) 6.dp else 0.dp, shape)
-            .onFocusChanged { focused = it.isFocused }
-            .clip(shape)
-            .background(background)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium,
-            color = when {
-                !enabled -> TopikColors.TextSecondary
-                highlight -> TopikColors.AccentOn
-                else -> TopikColors.TextPrimary
-            },
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (focused) TopikColors.FieldBackground.copy(alpha = 0.7f) else Color.Transparent)
+                .onFocusChanged { focused = it.isFocused }
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (focused) TopikColors.Accent else Color.Transparent),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium,
+                color = when {
+                    !enabled -> TopikColors.TextSecondary
+                    focused -> TopikColors.TextPrimary
+                    primary -> TopikColors.Accent
+                    else -> TopikColors.TextPrimary
+                },
+                fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+        HorizontalDivider(color = TopikColors.Outline.copy(alpha = 0.5f))
     }
 }
 
@@ -188,29 +227,47 @@ fun TvChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
         ButtonStyle.KEYBOARD -> {
             var focused by remember { mutableStateOf(false) }
             val shape = RoundedCornerShape(6.dp)
-            Surface(
-                modifier = modifier.onFocusChanged { focused = it.isFocused },
-                shape = shape,
-                color = if (selected) TopikColors.Accent else TopikColors.FieldBackground,
-                shadowElevation = 3.dp,
-                border = BorderStroke(1.dp, if (focused) TopikColors.FocusBorder else TopikColors.Outline),
-            ) {
-                Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) { ChipText(text, selected) }
+            Box(modifier = modifier) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .offset(y = 4.dp)
+                        .clip(shape)
+                        .background(if (selected) Color(0xFFB85710) else Color(0xFF0C0E12)),
+                )
+                Box(
+                    modifier = Modifier
+                        .onFocusChanged { focused = it.isFocused }
+                        .clip(shape)
+                        .background(if (selected) TopikColors.Accent else TopikColors.FieldBackground)
+                        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), shape)
+                        .clickable(role = Role.Button, onClick = onClick)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    ChipText(text, selected)
+                }
             }
         }
         ButtonStyle.MENU -> {
             var focused by remember { mutableStateOf(false) }
-            val shape = RoundedCornerShape(4.dp)
-            val highlight = selected || focused
-            Box(
+            Row(
                 modifier = modifier
+                    .fillMaxWidth()
+                    .background(if (focused || selected) TopikColors.FieldBackground.copy(alpha = 0.7f) else Color.Transparent)
                     .onFocusChanged { focused = it.isFocused }
-                    .clip(shape)
-                    .background(if (highlight) TopikColors.Accent else TopikColors.FieldBackground.copy(alpha = 0.35f))
                     .clickable(role = Role.Button, onClick = onClick)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ChipText(text, highlight)
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (focused || selected) TopikColors.Accent else Color.Transparent),
+                )
+                ChipText(text, focused || selected)
             }
         }
     }

@@ -12,6 +12,9 @@ class HistoryRepository(private val dao: HistoryDao) {
 
     val searchHistory: Flow<List<String>> = dao.searchHistory().orDefault(emptyList())
 
+    /** Все сохранённые позиции тайм-кодов (для резервного копирования). */
+    val watchProgress: Flow<List<WatchProgressEntity>> = dao.watchProgress().orDefault(emptyList())
+
     fun observeWatch(key: String): Flow<WatchHistoryEntity?> = dao.observeWatch(key).orDefault(null)
 
     /**
@@ -69,6 +72,21 @@ class HistoryRepository(private val dao: HistoryDao) {
     }
 
     suspend fun clearSearch() = guarded(Unit) { dao.clearSearch() }
+
+    // --- Резервное копирование и восстановление ---
+
+    suspend fun allWatchHistory(): List<WatchHistoryEntity> = guarded(emptyList()) { dao.allWatchHistory() }
+
+    suspend fun allWatchProgress(): List<WatchProgressEntity> = guarded(emptyList()) { dao.allWatchProgress() }
+
+    suspend fun isWatchEmpty(): Boolean =
+        guarded(true) { dao.countWatchHistory() == 0 && dao.countWatchProgress() == 0 }
+
+    suspend fun restoreWatch(list: List<WatchHistoryEntity>) =
+        guarded(Unit) { list.forEach { dao.upsertWatch(it) } }
+
+    suspend fun restoreProgress(list: List<WatchProgressEntity>) =
+        guarded(Unit) { list.forEach { dao.upsertProgress(it) } }
 
     /** Сбой базы не должен ронять приложение: история — не критичные данные. */
     private suspend fun <T> guarded(fallback: T, block: suspend () -> T): T = try {

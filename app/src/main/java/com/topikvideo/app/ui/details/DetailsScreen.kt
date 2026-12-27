@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +25,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.topikvideo.app.data.settings.PlayerType
@@ -32,6 +35,7 @@ import com.topikvideo.app.domain.model.ReleaseOption
 import com.topikvideo.app.ui.components.LoadingView
 import com.topikvideo.app.ui.components.MessageView
 import com.topikvideo.app.ui.components.TvButton
+import com.topikvideo.app.ui.components.WhiteFocusSurface
 import com.topikvideo.app.ui.components.formatSize
 import com.topikvideo.app.ui.components.formatTime
 import com.topikvideo.app.ui.playback.PlayRequest
@@ -184,19 +188,23 @@ private fun PlayButtons(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TvButton(
-                text = if (resume > 0) "Продолжить с ${formatTime(resume)}" else "Смотреть",
-                onClick = { play(target, null) },
+            WhiteFocusSurface(
                 modifier = Modifier.focusRequester(focus),
-                primary = true,
                 enabled = target != null,
-            )
-            // Значок «закладка» рядом с главной кнопкой: подсветка статуса и фокус D-Pad.
-            TvButton(
-                text = if (state.isFavorite) "♥" else "♡",
-                onClick = onToggleFavorite,
-                primary = state.isFavorite,
-            )
+                restBackground = if (target != null) TopikColors.Accent else TopikColors.Outline,
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                onClick = { play(target, null) },
+            ) { focused ->
+                Text(
+                    text = if (resume > 0) "Продолжить с ${formatTime(resume)}" else "Смотреть",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (focused) Color.Black else TopikColors.AccentOn,
+                    maxLines = 1,
+                )
+            }
+            // Значок «В избранное» рядом с главной кнопкой: контурное сердечко / красная заливка.
+            FavoriteHeartButton(favorite = state.isFavorite, onClick = onToggleFavorite)
         }
         if (target != null) {
             Text(

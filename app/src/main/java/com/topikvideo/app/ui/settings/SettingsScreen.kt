@@ -247,14 +247,14 @@ private fun ButtonStyleSection(selected: ButtonStyle, onSelect: (ButtonStyle) ->
             )
             PlayerOptionCard(
                 title = "Клавиатурный",
-                description = "Строгие кнопки: обводка 1 dp, скругление 6 dp, объёмная тень.",
+                description = "Объёмные 3D-клавиши с бликом, нижней гранью и утапливанием при нажатии.",
                 selected = selected == ButtonStyle.KEYBOARD,
                 onClick = { onSelect(ButtonStyle.KEYBOARD) },
                 modifier = Modifier.fillMaxWidth(),
             )
             PlayerOptionCard(
                 title = "Классическое меню",
-                description = "Минималистичные пункты без рамок, чёткая заливка при фокусе.",
+                description = "Строгие строки без рамок с разделителями и полоской фокуса слева.",
                 selected = selected == ButtonStyle.MENU,
                 onClick = { onSelect(ButtonStyle.MENU) },
                 modifier = Modifier.fillMaxWidth(),

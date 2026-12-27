@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,12 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.topikvideo.app.domain.model.ReleaseCatalog
 import com.topikvideo.app.domain.model.ReleaseOption
 import com.topikvideo.app.domain.model.VideoQuality
+import com.topikvideo.app.ui.components.WhiteFocusSurface
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.tvClickable
 
@@ -91,20 +94,22 @@ private fun QualityCardView(card: QualityCard, onPlay: (ReleaseOption) -> Unit, 
                 .background(card.tier.accent),
         )
         Spacer(Modifier.height(4.dp))
-        val shape = RoundedCornerShape(14.dp)
         val available = card.option != null
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .tvClickable(shape, enabled = available, onClick = { card.option?.let(onPlay) })
-                .background(if (available) card.tier.fill else TopikColors.Card)
-                .padding(vertical = 18.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        WhiteFocusSurface(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = available,
+            restBackground = if (available) card.tier.fill else TopikColors.Card,
+            contentPadding = PaddingValues(vertical = 18.dp),
+            onClick = { card.option?.let(onPlay) },
+        ) { focused ->
             Text(
                 text = card.label,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (available) TopikColors.TextPrimary else TopikColors.TextSecondary,
+                color = when {
+                    focused -> Color.Black
+                    available -> TopikColors.TextPrimary
+                    else -> TopikColors.TextSecondary
+                },
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )

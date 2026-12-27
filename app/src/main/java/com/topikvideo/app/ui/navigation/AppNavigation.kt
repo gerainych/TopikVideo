@@ -49,7 +49,6 @@ import com.topikvideo.app.ui.magnet.MagnetDialog
 import com.topikvideo.app.ui.playback.ActivePlayback
 import com.topikvideo.app.ui.playback.ExternalPlayerContract
 import com.topikvideo.app.ui.playback.ExternalPlayerLauncher
-import com.topikvideo.app.ui.playback.NextEpisodeDialog
 import com.topikvideo.app.ui.playback.PlayRequest
 import com.topikvideo.app.ui.playback.PlaybackOverlay
 import com.topikvideo.app.ui.playback.PlaybackState
@@ -96,29 +95,29 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
         AppGraph.settingsRepository.settings.collect { value = it.autoplayNextEpisode }
     }
 
-    var nextCandidate by remember { mutableStateOf<NextEpisodeCandidate?>(null) }
     var autoNextCount by remember { mutableIntStateOf(0) }
 
-    // Ищет следующую серию (episode + 1 либо первый эпизод следующего сезона) через TMDB.
-    suspend fun resolveNextEpisode(current: ActivePlayback): NextEpisodeCandidate? {
+    // Ищет следующую (dir = +1) или предыдущую (dir = -1) серию через TMDB.
+    suspend fun resolveEpisode(current: ActivePlayback, dir: Int): NextEpisodeCandidate? {
         val id = current.tmdbId ?: return null
         if (current.mediaType != MediaType.TV) return null
         val details = AppGraph.mediaRepository.details(MediaType.TV, id).getOrNull() ?: return null
-        val season = details.seasons.firstOrNull { it.number == current.season }
-        val next: Pair<Int, Int>? = when {
-            season != null && current.episode + 1 <= season.episodeCount -> current.season to (current.episode + 1)
-            else -> details.seasons.map { it.number }.filter { it > current.season }.minOrNull()?.let { it to 1 }
+        val number: Pair<Int, Int>? = if (dir >= 0) {
+            val season = details.seasons.firstOrNull { it.number == current.season }
+            when {
+                season != null && current.episode + 1 <= season.episodeCount ->
+                    current.season to (current.episode + 1)
+                else -> details.seasons.map { it.number }.filter { it > current.season }
+                    .minOrNull()?.let { it to 1 }
+            }
+        } else if (current.episode - 1 >= 1) {
+            current.season to (current.episode - 1)
+        } else {
+            val prevSeason = details.seasons.map { it.number }.filter { it < current.season }.maxOrNull()
+            val count = prevSeason?.let { s -> details.seasons.firstOrNull { it.number == s }?.episodeCount } ?: 0
+            prevSeason?.takeIf { count > 0 }?.let { it to count }
         }
-        return next?.let { (s, e) -> NextEpisodeCandidate(details.summary, s, e) }
-    }
-
-    fun scheduleNextEpisode(current: ActivePlayback) {
-        if (!autoplayNext) return
-        if (current.mediaType != MediaType.TV || current.tmdbId == null) return
-        if (autoNextCount >= MAX_AUTO_NEXT) return
-        scope.launch {
-            resolveNextEpisode(current)?.let { nextCandidate = it }
-        }
+        return number?.let { (s, e) -> NextEpisodeCandidate(details.summary, s, e) }
     }
 
     fun playCandidate(candidate: NextEpisodeCandidate) {
@@ -135,6 +134,28 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
                     episode = EpisodeRef(candidate.season, candidate.episode),
                 ),
             )
+        }
+    }
+
+    // Автопереход в конце серии: запускается сразу, без диалога; защитный лимит 3 серии подряд.
+    fun scheduleNextEpisode(current: ActivePlayback) {
+        if (!autoplayNext) return
+        if (current.mediaType != MediaType.TV || current.tmdbId == null) return
+        if (autoNextCount >= MAX_AUTO_NEXT) return
+        scope.launch {
+            resolveEpisode(current, +1)?.let { candidate ->
+                autoNextCount++
+                playCandidate(candidate)
+            }
+        }
+    }
+
+    // Ручное переключение серии из плеера: сразу, без подтверждений и без лимита автопросмотра.
+    fun changeEpisode(dir: Int) {
+        val current = playback.active ?: return
+        autoNextCount = 0
+        scope.launch {
+            resolveEpisode(current, dir)?.let { playCandidate(it) }
         }
     }
 
@@ -177,6 +198,8 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
         playback = playback,
         audioLanguage = audioLanguage,
         onEpisodeEnded = { playback.active?.let(::scheduleNextEpisode) },
+        onNextEpisode = { changeEpisode(1) },
+        onPreviousEpisode = { changeEpisode(-1) },
         onMagnet = { magnetDialog = true },
     )
 
@@ -224,22 +247,6 @@ fun AppNavigation(playback: PlaybackViewModel = viewModel()) {
         )
     }
 
-    nextCandidate?.let { candidate ->
-        NextEpisodeDialog(
-            season = candidate.season,
-            episode = candidate.episode,
-            onWatchNow = {
-                nextCandidate = null
-                autoNextCount++
-                playCandidate(candidate)
-            },
-            onCancel = {
-                nextCandidate = null
-                autoNextCount = 0
-            },
-        )
-    }
-
     PlaybackOverlay(playbackState, onCancel = playback::cancel, onDismiss = playback::consume)
 }
 
@@ -249,6 +256,8 @@ private fun AppNavHost(
     playback: PlaybackViewModel,
     audioLanguage: String,
     onEpisodeEnded: () -> Unit,
+    onNextEpisode: () -> Unit,
+    onPreviousEpisode: () -> Unit,
     onMagnet: () -> Unit,
 ) {
     val openMedia = { media: MediaSummary -> nav.navigate(Routes.details(media.type, media.id)) }
@@ -310,6 +319,8 @@ private fun AppNavHost(
                     playback = active,
                     audioLanguage = audioLanguage,
                     onEnded = onEpisodeEnded,
+                    onNextEpisode = onNextEpisode,
+                    onPreviousEpisode = onPreviousEpisode,
                     onBack = { nav.popBackStack() },
                 )
             }

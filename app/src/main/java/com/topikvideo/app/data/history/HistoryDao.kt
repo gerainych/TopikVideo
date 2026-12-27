@@ -49,4 +49,21 @@ interface HistoryDao {
 
     @Upsert
     suspend fun upsertProgress(entry: WatchProgressEntity)
+
+    // --- Резервное копирование истории (JSON) ---
+
+    @Query("SELECT * FROM watch_progress ORDER BY updatedAt DESC")
+    fun watchProgress(): Flow<List<WatchProgressEntity>>
+
+    @Query("SELECT * FROM watch_history")
+    suspend fun allWatchHistory(): List<WatchHistoryEntity>
+
+    @Query("SELECT * FROM watch_progress")
+    suspend fun allWatchProgress(): List<WatchProgressEntity>
+
+    @Query("SELECT COUNT(*) FROM watch_history")
+    suspend fun countWatchHistory(): Int
+
+    @Query("SELECT COUNT(*) FROM watch_progress")
+    suspend fun countWatchProgress(): Int
 }

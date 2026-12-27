@@ -34,6 +34,15 @@ class FavoritesRepository(private val dao: FavoritesDao) {
         }
     }
 
+    // --- Резервное копирование и восстановление ---
+
+    suspend fun allFavorites(): List<FavoriteEntity> = guarded(emptyList()) { dao.allFavorites() }
+
+    suspend fun isEmpty(): Boolean = guarded(true) { dao.countFavorites() == 0 }
+
+    suspend fun restore(list: List<FavoriteEntity>) =
+        guarded(Unit) { list.forEach { dao.upsert(it) } }
+
     private suspend fun <T> guarded(fallback: T, block: suspend () -> T): T = try {
         block()
     } catch (error: CancellationException) {

@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.topikvideo.app.ui.components.TvChip
+import com.topikvideo.app.ui.components.WhiteFocusSurface
 import com.topikvideo.app.ui.theme.TopikColors
 
 /** Выбор сезона и серии. */
@@ -20,13 +24,32 @@ fun EpisodePicker(state: DetailsUiState, onSeason: (Int) -> Unit, onEpisode: (In
     if (!state.isShow) return
     ChipRow("Сезон") {
         items(details.seasons) { season ->
-            TvChip("${season.number}", season.number == state.season, { onSeason(season.number) })
+            DetailsChip("${season.number}", season.number == state.season, { onSeason(season.number) })
         }
     }
     ChipRow("Серия") {
         items(state.episodes) { number ->
-            TvChip("$number", number == state.episode, { onEpisode(number) })
+            DetailsChip("$number", number == state.episode, { onEpisode(number) })
         }
+    }
+}
+
+/** Кнопка сезона/серии: при фокусе D-Pad — сплошной белый фон с тёмным текстом. */
+@Composable
+private fun DetailsChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    WhiteFocusSurface(
+        shape = RoundedCornerShape(14.dp),
+        restBackground = if (selected) TopikColors.Accent else TopikColors.FieldBackground,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        onClick = onClick,
+    ) { focused ->
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (focused) Color.Black else if (selected) TopikColors.AccentOn else TopikColors.TextPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 

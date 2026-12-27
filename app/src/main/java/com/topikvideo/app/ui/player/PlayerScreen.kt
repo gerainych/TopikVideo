@@ -60,6 +60,8 @@ fun PlayerScreen(
     playback: ActivePlayback,
     audioLanguage: String,
     onEnded: () -> Unit,
+    onNextEpisode: () -> Unit,
+    onPreviousEpisode: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -280,17 +282,27 @@ fun PlayerScreen(
         )
 
         if (controlsVisible && !failed) {
-            PlayerControls(
+            val isSeries = playback.mediaType == MediaType.TV
+            PlayerTitleBar(
                 title = playback.title,
+                subtitle = if (isSeries && playback.season > 0) {
+                    "Сезон ${playback.season}, Серия ${playback.episode}"
+                } else {
+                    null
+                },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            PlayerControls(
                 isPlaying = isPlaying,
                 positionMs = positionMs,
                 durationMs = durationMs,
                 playFocus = playFocus,
+                showEpisodeNav = isSeries,
                 onExit = ::exitPlayer,
                 onTogglePlay = ::togglePlay,
                 onSeekTo = ::seekTo,
-                onPrevious = { seekTo(0L) },
-                onNext = { if (playback.mediaType == MediaType.TV) onEnded() },
+                onPrevious = onPreviousEpisode,
+                onNext = onNextEpisode,
                 onAudio = { panel = TrackPanelKind.AUDIO },
                 onSubtitles = { panel = TrackPanelKind.TEXT },
                 modifier = Modifier.align(Alignment.BottomCenter),
