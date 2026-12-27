@@ -36,8 +36,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Вкладки экрана настроек. */
-enum class SettingsTab { GENERAL, PLAYER, NETWORK }
+/** Разделы экрана настроек. */
+enum class SettingsTab { GENERAL, PLAYER, NETWORK, ABOUT }
 
 /** Сообщение о результате действия (без кнопки «Сохранить»). */
 sealed interface SettingsMessage {

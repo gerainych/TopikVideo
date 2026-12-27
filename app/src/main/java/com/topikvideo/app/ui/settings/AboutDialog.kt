@@ -43,7 +43,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 // Фирменный TV-баннер ToVi Cinema вверху диалога.
                 Image(
                     painter = painterResource(R.drawable.ic_launcher_banner),
-                    contentDescription = "ToVi Cinema",
+                    contentDescription = "ToVi Horizon",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth()

@@ -2,18 +2,23 @@ package com.topikvideo.app.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -21,15 +26,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.topikvideo.app.BuildConfig
 import com.topikvideo.app.data.AppVersion
 import com.topikvideo.app.data.player.PlayerCatalog
 import com.topikvideo.app.data.settings.ButtonStyle
@@ -41,6 +53,7 @@ import com.topikvideo.app.data.update.InstallableComponent
 import com.topikvideo.app.ui.components.ExpandingList
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.components.TvChip
+import com.topikvideo.app.ui.theme.LocalButtonStyle
 import com.topikvideo.app.ui.theme.TopikColors
 
 /** Подсказка для пустых полей серверов: пустое значение — стандартный прокси-воркер. */
@@ -54,7 +67,7 @@ private val SELECTABLE_PLAYERS = listOf(
     PlayerType.EXOPLAYER,
 )
 
-/** Экран настроек TopikVideo: 3 вкладки, D-Pad, мгновенное сохранение. */
+/** Экран настроек TopikVideo: современные вкладки или классическое двухпанельное меню. */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -63,6 +76,40 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalAppStrings.current
+    val classic = LocalButtonStyle.current == ButtonStyle.CLASSIC
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(TopikColors.Background)
+            .imePadding(),
+    ) {
+        if (classic) {
+            ClassicSettingsLayout(state, viewModel, strings, onBack)
+        } else {
+            ModernSettingsLayout(state, viewModel, strings, onBack)
+        }
+    }
+
+    if (state.aboutVisible) AboutDialog(onDismiss = viewModel::closeAbout)
+    if (state.supportVisible) SupportDialog(onDismiss = viewModel::closeSupport)
+    state.rollbackVersion?.takeIf { state.rollbackVisible }?.let { version ->
+        RollbackDialog(
+            version = version,
+            onConfirm = viewModel::confirmRollback,
+            onDismiss = viewModel::cancelRollback,
+        )
+    }
+}
+
+/** Современный режим: три верхние вкладки и вертикальный список секций. */
+@Composable
+private fun ModernSettingsLayout(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    strings: com.topikvideo.app.data.settings.AppStrings,
+    onBack: () -> Unit,
+) {
     val topFocus = remember { FocusRequester() }
 
     // «Назад» с вкладок «Проигрыватель»/«Сетевые настройки» возвращает на «Основные».
@@ -78,47 +125,198 @@ fun SettingsScreen(
         if (state.tab == SettingsTab.GENERAL) runCatching { topFocus.requestFocus() }
     }
 
-    Box(
-        modifier = modifier
+    Column(
+        modifier = Modifier
             .fillMaxSize()
-            .background(TopikColors.Background)
-            .imePadding(),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 48.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Column(modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth()) {
+            SettingsHeader(
+                engineStatus = state.engineStatus,
+                trackersCount = state.trackersCount,
+                external = state.torrentEngine == TorrentEngineType.EXTERNAL,
+            )
+            Spacer(Modifier.height(10.dp))
+            SettingsTabs(selected = state.tab, onSelect = viewModel::selectTab)
+            Spacer(Modifier.height(12.dp))
+
+            when (state.tab) {
+                SettingsTab.GENERAL -> GeneralTab(state, viewModel, strings, topFocus)
+                SettingsTab.PLAYER -> PlayerTab(state, viewModel, strings)
+                SettingsTab.NETWORK -> NetworkTab(state, viewModel, strings)
+                SettingsTab.ABOUT -> AboutTab(state, viewModel, strings)
+            }
+
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Классическое меню в стиле BSPlayer: дерево разделов слева и содержимое справа. */
+@Composable
+private fun ClassicSettingsLayout(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    strings: com.topikvideo.app.data.settings.AppStrings,
+    onBack: () -> Unit,
+) {
+    val firstItemFocus = remember { FocusRequester() }
+    var leftHasFocus by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) { runCatching { firstItemFocus.requestFocus() } }
+
+    // «Назад» из правой панели возвращает фокус в левую колонку, повторное — выходит.
+    BackHandler {
+        if (leftHasFocus) {
+            onBack()
+        } else {
+            leftHasFocus = true
+            runCatching { firstItemFocus.requestFocus() }
+        }
+    }
+
+    Row(modifier = Modifier.fillMaxSize()) {
+        // Левая панель: дерево разделов.
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 48.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxHeight()
+                .weight(0.28f)
+                .padding(horizontal = 12.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth()) {
-                SettingsHeader(
-                    engineStatus = state.engineStatus,
-                    trackersCount = state.trackersCount,
-                    external = state.torrentEngine == TorrentEngineType.EXTERNAL,
+            Text(
+                text = "TopikVideo",
+                style = MaterialTheme.typography.titleLarge,
+                color = TopikColors.TextPrimary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+            val items = listOf(
+                SettingsTab.GENERAL to strings.tabGeneral,
+                SettingsTab.PLAYER to strings.tabPlayer,
+                SettingsTab.NETWORK to strings.tabNetwork,
+                SettingsTab.ABOUT to strings.about,
+            )
+            items.forEachIndexed { index, (tab, label) ->
+                ClassicMenuItem(
+                    label = label,
+                    selected = state.tab == tab,
+                    focusRequester = if (index == 0) firstItemFocus else null,
+                    onFocus = { leftHasFocus = true },
+                    onClick = { viewModel.selectTab(tab) },
                 )
-                Spacer(Modifier.height(10.dp))
-                SettingsTabs(selected = state.tab, onSelect = viewModel::selectTab)
-                Spacer(Modifier.height(12.dp))
+            }
+        }
 
+        // Вертикальная разделительная линия.
+        Box(Modifier.fillMaxHeight().width(1.dp).background(TopikColors.Outline))
+
+        // Правая панель: плашка-заголовок и содержимое раздела.
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .weight(0.72f)
+                .onFocusChanged { leftHasFocus = !it.hasFocus },
+        ) {
+            ClassicHeaderPlaque(tab = state.tab, strings = strings)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 when (state.tab) {
-                    SettingsTab.GENERAL -> GeneralTab(state, viewModel, strings, topFocus)
+                    SettingsTab.GENERAL -> GeneralTab(state, viewModel, strings, remember { FocusRequester() })
                     SettingsTab.PLAYER -> PlayerTab(state, viewModel, strings)
                     SettingsTab.NETWORK -> NetworkTab(state, viewModel, strings)
+                    SettingsTab.ABOUT -> AboutTab(state, viewModel, strings)
                 }
-
                 Spacer(Modifier.height(24.dp))
             }
         }
     }
+}
 
-    if (state.aboutVisible) AboutDialog(onDismiss = viewModel::closeAbout)
-    if (state.supportVisible) SupportDialog(onDismiss = viewModel::closeSupport)
-    state.rollbackVersion?.takeIf { state.rollbackVisible }?.let { version ->
-        RollbackDialog(
-            version = version,
-            onConfirm = viewModel::confirmRollback,
-            onDismiss = viewModel::cancelRollback,
+/** Пункт левого дерева классического меню с акцентной плашкой активного раздела. */
+@Composable
+private fun ClassicMenuItem(
+    label: String,
+    selected: Boolean,
+    focusRequester: FocusRequester?,
+    onFocus: () -> Unit,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .clip(shape)
+            .background(
+                when {
+                    selected -> TopikColors.Accent
+                    focused -> TopikColors.FieldBackground
+                    else -> Color.Transparent
+                },
+            )
+            .border(1.dp, if (focused) Color.White else Color.Transparent, shape)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocus()
+            }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (selected) TopikColors.AccentOn else TopikColors.TextPrimary,
+            fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Цветная плашка-заголовок раздела с версией, каналом и датой релиза. */
+@Composable
+private fun ClassicHeaderPlaque(
+    tab: SettingsTab,
+    strings: com.topikvideo.app.data.settings.AppStrings,
+) {
+    val title = when (tab) {
+        SettingsTab.GENERAL -> strings.tabGeneral
+        SettingsTab.PLAYER -> strings.tabPlayer
+        SettingsTab.NETWORK -> strings.tabNetwork
+        SettingsTab.ABOUT -> strings.about
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(TopikColors.Accent)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = TopikColors.AccentOn,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = AppVersion.short,
+            style = MaterialTheme.typography.bodyMedium,
+            color = TopikColors.AccentOn,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = BuildConfig.BUILD_DATE,
+            style = MaterialTheme.typography.bodyMedium,
+            color = TopikColors.AccentOn,
         )
     }
 }
@@ -234,30 +432,59 @@ private fun GeneralTab(
 @Composable
 private fun ButtonStyleSection(selected: ButtonStyle, onSelect: (ButtonStyle) -> Unit) {
     SettingsSection(
-        title = "Стиль кнопок",
-        subtitle = "Внешний вид основных кнопок интерфейса. Применяется сразу.",
+        title = "Вид меню",
+        subtitle = "Способ отображения меню настроек. Применяется сразу.",
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PlayerOptionCard(
                 title = "Современный",
-                description = "Текущий мягкий стиль с заливкой и крупным скруглением.",
+                description = "Три верхние вкладки и карточки-секции.",
                 selected = selected == ButtonStyle.MODERN,
                 onClick = { onSelect(ButtonStyle.MODERN) },
                 modifier = Modifier.fillMaxWidth(),
             )
             PlayerOptionCard(
-                title = "Клавиатурный",
-                description = "Объёмные 3D-клавиши с бликом, нижней гранью и утапливанием при нажатии.",
-                selected = selected == ButtonStyle.KEYBOARD,
-                onClick = { onSelect(ButtonStyle.KEYBOARD) },
+                title = "Классическое меню",
+                description = "Двухпанельное меню в стиле BSPlayer с деревом разделов слева.",
+                selected = selected == ButtonStyle.CLASSIC,
+                onClick = { onSelect(ButtonStyle.CLASSIC) },
                 modifier = Modifier.fillMaxWidth(),
             )
-            PlayerOptionCard(
-                title = "Классическое меню",
-                description = "Строгие строки без рамок с разделителями и полоской фокуса слева.",
-                selected = selected == ButtonStyle.MENU,
-                onClick = { onSelect(ButtonStyle.MENU) },
-                modifier = Modifier.fillMaxWidth(),
+        }
+    }
+}
+
+/** Раздел «О программе» классического меню: версия и кнопки. */
+@Composable
+private fun AboutTab(
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    strings: com.topikvideo.app.data.settings.AppStrings,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SettingsSection(title = strings.about, subtitle = AppVersion.full) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TvButton(
+                    text = strings.about,
+                    onClick = viewModel::openAbout,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TvButton(
+                    text = strings.support,
+                    onClick = viewModel::openSupport,
+                    modifier = Modifier.fillMaxWidth(),
+                    primary = true,
+                )
+            }
+        }
+        SettingsSection(
+            title = "Разработчик",
+            subtitle = "Gerainych · TopikVideo",
+        ) {
+            Text(
+                text = "Версия ${AppVersion.short}, дата сборки ${BuildConfig.BUILD_DATE}.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = TopikColors.TextSecondary,
             )
         }
     }

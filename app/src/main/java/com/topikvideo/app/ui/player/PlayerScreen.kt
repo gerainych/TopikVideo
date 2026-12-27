@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +30,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -35,11 +42,13 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
+import com.topikvideo.app.data.settings.PlayerSkin
 import com.topikvideo.app.di.AppGraph
 import com.topikvideo.app.domain.model.MediaType
 import com.topikvideo.app.log.ErrorLogManager
 import com.topikvideo.app.ui.components.MessageView
 import com.topikvideo.app.ui.playback.ActivePlayback
+import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.voice.VoiceCommand
 import com.topikvideo.app.ui.voice.rememberVoiceInput
 import kotlinx.coroutines.delay
@@ -48,6 +57,8 @@ import kotlinx.coroutines.launch
 private const val SAVE_INTERVAL_MS = 10_000L
 private const val SEEK_STEP_MS = 10_000L
 private const val OVERLAY_HIDE_MS = 5_000L
+/** Ориентировочное время набора индикатора загрузки до 95%. */
+private const val LOAD_RAMP_MS = 5_000
 
 private enum class TrackPanelKind { AUDIO, TEXT }
 
@@ -90,6 +101,13 @@ fun PlayerScreen(
     var durationMs by remember { mutableLongStateOf(0L) }
     var failed by remember { mutableStateOf(false) }
     var autoTrackApplied by remember { mutableStateOf(false) }
+    // Кольцевой индикатор загрузки/буферизации.
+    var showLoading by remember { mutableStateOf(true) }
+    var loadingProgress by remember { mutableIntStateOf(0) }
+    // Скин оверлея плеера (Современный / Ретро BS.Player).
+    val skin by produceState(PlayerSkin.MODERN) {
+        AppGraph.playerSkin().collect { value = it }
+    }
 
     // Голосовая перемотка по русским командам прямо во встроенном плеере.
     val voice = rememberVoiceInput { spoken ->
@@ -138,6 +156,11 @@ fun PlayerScreen(
         if (player.isPlaying) player.pause() else player.play()
     }
 
+    fun toggleSkin() {
+        val next = if (skin == PlayerSkin.RETRO) PlayerSkin.MODERN else PlayerSkin.RETRO
+        AppGraph.appScope.launch { AppGraph.settingsRepository.setPlayerSkin(next) }
+    }
+
     fun exitPlayer() {
         controlsVisible = false
         panel = null
@@ -160,6 +183,16 @@ fun PlayerScreen(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    Player.STATE_READY -> {
+                        loadingProgress = 100
+                        showLoading = false
+                    }
+                    Player.STATE_BUFFERING, Player.STATE_IDLE -> {
+                        loadingProgress = 0
+                        showLoading = true
+                    }
+                }
                 if (playbackState == Player.STATE_ENDED) {
                     saveProgress()
                     onEnded()
@@ -172,6 +205,19 @@ fun PlayerScreen(
             player.removeListener(listener)
             player.release()
             AppGraph.sessions.endPlayback(context)
+        }
+    }
+
+    // Плавный набор индикатора загрузки 0→95% с учётом реального bufferedPercentage.
+    LaunchedEffect(showLoading) {
+        if (!showLoading) return@LaunchedEffect
+        var elapsed = 0
+        while (elapsed < LOAD_RAMP_MS) {
+            delay(50L)
+            elapsed += 50
+            val timePct = (elapsed.toFloat() / LOAD_RAMP_MS * 95f).toInt()
+            val bufPct = player.bufferedPercentage.coerceIn(0, 100)
+            loadingProgress = maxOf(timePct, bufPct).coerceIn(0, 95)
         }
     }
 
@@ -283,30 +329,77 @@ fun PlayerScreen(
 
         if (controlsVisible && !failed) {
             val isSeries = playback.mediaType == MediaType.TV
-            PlayerTitleBar(
-                title = playback.title,
-                subtitle = if (isSeries && playback.season > 0) {
-                    "Сезон ${playback.season}, Серия ${playback.episode}"
-                } else {
-                    null
-                },
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-            PlayerControls(
-                isPlaying = isPlaying,
-                positionMs = positionMs,
-                durationMs = durationMs,
-                playFocus = playFocus,
-                showEpisodeNav = isSeries,
-                onExit = ::exitPlayer,
-                onTogglePlay = ::togglePlay,
-                onSeekTo = ::seekTo,
-                onPrevious = onPreviousEpisode,
-                onNext = onNextEpisode,
-                onAudio = { panel = TrackPanelKind.AUDIO },
-                onSubtitles = { panel = TrackPanelKind.TEXT },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            val subtitle = if (isSeries && playback.season > 0) {
+                "Сезон ${playback.season}, Серия ${playback.episode}"
+            } else {
+                null
+            }
+            if (skin == PlayerSkin.RETRO) {
+                RetroPlayerControls(
+                    title = playback.title,
+                    subtitle = subtitle,
+                    isPlaying = isPlaying,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    playFocus = playFocus,
+                    showEpisodeNav = isSeries,
+                    onExit = ::exitPlayer,
+                    onTogglePlay = ::togglePlay,
+                    onSeekTo = ::seekTo,
+                    onPrevious = onPreviousEpisode,
+                    onNext = onNextEpisode,
+                    onAudio = { panel = TrackPanelKind.AUDIO },
+                    onSubtitles = { panel = TrackPanelKind.TEXT },
+                    onToggleSkin = ::toggleSkin,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            } else {
+                PlayerTitleBar(
+                    title = playback.title,
+                    subtitle = subtitle,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+                PlayerControls(
+                    isPlaying = isPlaying,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    playFocus = playFocus,
+                    showEpisodeNav = isSeries,
+                    onExit = ::exitPlayer,
+                    onTogglePlay = ::togglePlay,
+                    onSeekTo = ::seekTo,
+                    onPrevious = onPreviousEpisode,
+                    onNext = onNextEpisode,
+                    onAudio = { panel = TrackPanelKind.AUDIO },
+                    onSubtitles = { panel = TrackPanelKind.TEXT },
+                    onToggleSkin = ::toggleSkin,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
+
+        // Кольцевой индикатор загрузки/буферизации по центру экрана.
+        if (showLoading && !failed) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        progress = { loadingProgress / 100f },
+                        modifier = Modifier.size(130.dp),
+                        color = TopikColors.Accent,
+                        trackColor = Color(0x33FFFFFF),
+                        strokeWidth = 5.dp,
+                    )
+                    Text(
+                        text = "$loadingProgress%",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
 
         val currentPanel = panel

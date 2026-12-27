@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.key.Key
@@ -47,18 +48,26 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.topikvideo.app.ui.components.formatTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** Одиночный шаг перемотки стрелками. */
 private const val SEEK_STEP_MS = 10_000L
-/** Ускоренные шаги при удержании стрелки: 15 с → 45 с → 2 мин → 4 мин. */
-private val SEEK_RAMP_MS = longArrayOf(15_000L, 45_000L, 120_000L, 240_000L)
-/** Пауза после последнего повтора, по истечении которой выполняется реальный seekTo(). */
-private const val SEEK_COMMIT_MS = 250L
+/** Задержка перед началом плавного удержания (после неё включается разгон). */
+private const val HOLD_DELAY_MS = 350L
+/** Период обновления ползунка при удержании. */
+private const val HOLD_TICK_MS = 50L
+/** Базовая скорость: ~12 секунд удержания на 45 минут видео (11 250 мс за тик 50 мс). */
+private const val HOLD_BASE_STEP_MS = 11_250L
+/** Время мягкого разгона от нуля до базовой скорости. */
+private const val HOLD_RAMP_MS = 700L
+
+private val AccentOrange = Color(0xFFFF7A18)
 
 /** Верхняя строка HUD: название и (для сериалов) сезон/серия на прозрачном фоне. */
 @Composable
@@ -86,7 +95,7 @@ fun PlayerTitleBar(title: String, subtitle: String?, modifier: Modifier = Modifi
     }
 }
 
-/** Нижняя панель управления встроенным плеером (D-Pad и сенсор). */
+/** Нижняя панель управления встроенным плеером в «Современном» скине (D-Pad и сенсор). */
 @Composable
 fun PlayerControls(
     isPlaying: Boolean,
@@ -101,6 +110,7 @@ fun PlayerControls(
     onNext: () -> Unit,
     onAudio: () -> Unit,
     onSubtitles: () -> Unit,
+    onToggleSkin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -136,8 +146,186 @@ fun PlayerControls(
             Box(Modifier.weight(1f))
             PillButton("Аудио", onAudio)
             PillButton("Субтитры", onSubtitles)
+            PillButton("Скин: BS.Player", onToggleSkin)
             PillButton("Выход", onExit)
         }
+    }
+}
+
+/**
+ * Нижняя консоль в «Ретро BS.Player» скине: голубой глянцевый градиент,
+ * крупный блок Play слева, таймер, название, белая полоса перемотки и круглые кнопки.
+ */
+@Composable
+fun RetroPlayerControls(
+    title: String,
+    subtitle: String?,
+    isPlaying: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    playFocus: FocusRequester,
+    showEpisodeNav: Boolean,
+    onExit: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onSeekTo: (Long) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onAudio: () -> Unit,
+    onSubtitles: () -> Unit,
+    onToggleSkin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(listOf(Color(0xFF4FC3F7), Color(0xFF0288D1))),
+            )
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Мягкий верхний блик глянцевой панели.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(Color.White.copy(alpha = 0.55f)),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Крупный тёмно-серебристый скруглённый блок Play.
+            Box(
+                modifier = Modifier
+                    .size(62.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0xFFEDEFF3), Color(0xFF9AA0AA))),
+                    )
+                    .border(2.dp, Color(0xFF5A5F68), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "▶ ToVi",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color(0xFF14181D),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${formatTime(positionMs)} / ${formatTime(durationMs)}",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color(0xFF0E1319),
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF1B2733),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                subtitle?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFF1B2733),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        SeekBarCore(
+            positionMs = positionMs,
+            durationMs = durationMs,
+            onSeekTo = onSeekTo,
+            accentColor = Color.White,
+            trackColor = Color(0x55000000),
+            thumbColor = Color.White,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showEpisodeNav) {
+                RetroRoundButton(icon = "⏮", onClick = onPrevious)
+            }
+            RetroRoundButton(
+                icon = if (isPlaying) "⏸" else "▶",
+                onClick = onTogglePlay,
+                primary = true,
+                modifier = Modifier.focusRequester(playFocus),
+            )
+            RetroRoundButton(icon = "⏹", onClick = onExit)
+            if (showEpisodeNav) {
+                RetroRoundButton(icon = "⏭", onClick = onNext)
+            }
+            Box(Modifier.weight(1f))
+            RetroPillButton("Аудио", onAudio)
+            RetroPillButton("Субтитры", onSubtitles)
+            RetroPillButton("Скин: Современный", onToggleSkin)
+        }
+    }
+}
+
+/** Круглая глянцевая кнопка ретро-консоли с чёткой подсветкой фокуса. */
+@Composable
+private fun RetroRoundButton(
+    icon: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .size(if (primary) 60.dp else 50.dp)
+            .clip(CircleShape)
+            .background(
+                when {
+                    focused -> Brush.verticalGradient(listOf(Color.White, Color.White))
+                    primary -> Brush.verticalGradient(listOf(Color(0xFF2A313A), Color(0xFF11161C)))
+                    else -> Brush.verticalGradient(listOf(Color(0xFF3A424D), Color(0xFF1A2027)))
+                },
+            )
+            .border(2.dp, if (focused) Color(0xFFFFD54F) else Color(0x55FFFFFF), CircleShape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = icon,
+            style = MaterialTheme.typography.titleLarge,
+            color = if (focused) Color(0xFF10151B) else Color.White,
+        )
+    }
+}
+
+/** Компактная глянцевая кнопка-«таблетка» ретро-консоли. */
+@Composable
+private fun RetroPillButton(text: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (focused) Color.White else Color(0x33000000))
+            .border(1.dp, if (focused) Color(0xFFFFD54F) else Color(0x55FFFFFF), RoundedCornerShape(50))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (focused) Color(0xFF10151B) else Color.White,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 
@@ -189,7 +377,7 @@ private fun PillButton(text: String, onClick: () -> Unit) {
     }
 }
 
-/** Полноширинная строка перемотки: прогрессивное ускорение при удержании, тап на сенсоре. */
+/** Полноширинная строка перемотки современного скина: время и оранжевая полоса. */
 @Composable
 private fun SeekRow(
     positionMs: Long,
@@ -197,33 +385,14 @@ private fun SeekRow(
     onSeekTo: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    // Предпросмотр позиции во время перемотки; реальный seekTo выполняется по отпусканию/паузе.
     var previewMs by remember { mutableStateOf<Long?>(null) }
-    val scope = rememberCoroutineScope()
-    var commitJob by remember { mutableStateOf<Job?>(null) }
-
-    // Предпросмотр сбрасывается только когда реальная позиция догнала перемотанную цель.
-    LaunchedEffect(positionMs, previewMs) {
-        val target = previewMs ?: return@LaunchedEffect
-        if (kotlin.math.abs(positionMs - target) < 1_500L) previewMs = null
-    }
-
-    fun commit() {
-        commitJob?.cancel()
-        commitJob = null
-        previewMs?.let(onSeekTo)
-    }
-
     val shownMs = previewMs ?: positionMs
-    val fraction = if (durationMs > 0) (shownMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = formatTime(shownMs),
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (previewMs != null) TopikColors_Accent else Color.White.copy(alpha = 0.85f),
+                color = if (previewMs != null) AccentOrange else Color.White.copy(alpha = 0.85f),
                 fontWeight = if (previewMs != null) FontWeight.Bold else FontWeight.Normal,
             )
             Text(
@@ -232,76 +401,129 @@ private fun SeekRow(
                 color = Color.White.copy(alpha = 0.85f),
             )
         }
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .onFocusChanged { focused = it.isFocused }
-                .focusable()
-                .onPreviewKeyEvent { event ->
-                    val left = event.key == Key.DirectionLeft
-                    val right = event.key == Key.DirectionRight
-                    if (!left && !right) return@onPreviewKeyEvent false
-                    when (event.type) {
-                        KeyEventType.KeyDown -> {
-                            val repeats = event.nativeKeyEvent.repeatCount
-                            val step = progressiveStep(repeats)
-                            val base = previewMs ?: positionMs
-                            val target = (base + if (left) -step else step)
-                                .coerceIn(0L, durationMs.coerceAtLeast(0L))
-                            previewMs = target
-                            commitJob?.cancel()
-                            commitJob = scope.launch {
-                                delay(SEEK_COMMIT_MS)
-                                commit()
-                            }
-                            true
-                        }
-                        KeyEventType.KeyUp -> {
-                            commit()
-                            true
-                        }
-                        else -> false
-                    }
-                }
-                .pointerInput(durationMs) {
-                    detectTapGestures { offset ->
-                        if (durationMs > 0) {
-                            previewMs = null
-                            val target = (durationMs * (offset.x / size.width)).toLong()
-                            onSeekTo(target)
-                        }
-                    }
-                },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            val width = maxWidth
-            Box(
-                Modifier.fillMaxWidth().height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color(0x66FFFFFF)),
-            )
-            Box(
-                Modifier.width(width * fraction).height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(TopikColors_Accent),
-            )
-            Box(
-                Modifier
-                    .offset(x = (width * fraction) - 10.dp)
-                    .size(if (focused) 22.dp else 18.dp)
-                    .clip(CircleShape)
-                    .background(if (focused) Color.White else TopikColors_Accent),
-            )
-        }
+        SeekBarCore(
+            positionMs = positionMs,
+            durationMs = durationMs,
+            onSeekTo = onSeekTo,
+            accentColor = AccentOrange,
+            trackColor = Color(0x66FFFFFF),
+            thumbColor = AccentOrange,
+            onPreviewChange = { previewMs = it },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
-/** Шаг перемотки по счётчику автоповтора клавиши: одиночный — 10 с, далее ускорение. */
-private fun progressiveStep(repeats: Int): Long =
-    if (repeats <= 0) SEEK_STEP_MS else SEEK_RAMP_MS[(repeats - 1).coerceAtMost(SEEK_RAMP_MS.lastIndex)]
+/**
+ * Ядро ползунка перемотки: одиночное нажатие — шаг 10 с, удержание — плавное движение
+ * с мягким разгоном и фиксированной базовой скоростью. Реальный seekTo() — по отпусканию.
+ */
+@Composable
+private fun SeekBarCore(
+    positionMs: Long,
+    durationMs: Long,
+    onSeekTo: (Long) -> Unit,
+    accentColor: Color,
+    trackColor: Color,
+    thumbColor: Color,
+    modifier: Modifier = Modifier,
+    onPreviewChange: ((Long?) -> Unit)? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    var previewMs by remember { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
+    var holdJob by remember { mutableStateOf<Job?>(null) }
 
-private val TopikColors_Accent = Color(0xFFFF7A18)
+    fun setPreview(value: Long?) {
+        previewMs = value
+        onPreviewChange?.invoke(value)
+    }
+
+    // Предпросмотр сбрасывается, когда реальная позиция догнала перемотанную цель.
+    LaunchedEffect(positionMs, previewMs) {
+        val target = previewMs ?: return@LaunchedEffect
+        if (abs(positionMs - target) < 1_500L) setPreview(null)
+    }
+
+    fun commit() {
+        holdJob?.cancel()
+        holdJob = null
+        previewMs?.let(onSeekTo)
+    }
+
+    val shownMs = previewMs ?: positionMs
+    val fraction = if (durationMs > 0) (shownMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                val left = event.key == Key.DirectionLeft
+                val right = event.key == Key.DirectionRight
+                if (!left && !right) return@onPreviewKeyEvent false
+                val dir = if (left) -1L else 1L
+                when (event.type) {
+                    KeyEventType.KeyDown -> {
+                        if (event.nativeKeyEvent.repeatCount == 0) {
+                            val base = previewMs ?: positionMs
+                            setPreview((base + dir * SEEK_STEP_MS).coerceIn(0L, durationMs.coerceAtLeast(0L)))
+                            holdJob?.cancel()
+                            holdJob = scope.launch {
+                                delay(HOLD_DELAY_MS)
+                                var elapsed = 0L
+                                while (true) {
+                                    delay(HOLD_TICK_MS)
+                                    elapsed += HOLD_TICK_MS
+                                    val factor = (elapsed.toFloat() / HOLD_RAMP_MS).coerceIn(0f, 1f)
+                                    val step = (HOLD_BASE_STEP_MS * factor).toLong()
+                                    val current = previewMs ?: positionMs
+                                    setPreview((current + dir * step).coerceIn(0L, durationMs.coerceAtLeast(0L)))
+                                }
+                            }
+                        }
+                        true
+                    }
+                    KeyEventType.KeyUp -> {
+                        commit()
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .pointerInput(durationMs) {
+                detectTapGestures { offset ->
+                    if (durationMs > 0) {
+                        setPreview(null)
+                        val target = (durationMs * (offset.x / size.width)).toLong()
+                        onSeekTo(target)
+                    }
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val width = maxWidth
+        Box(
+            Modifier.fillMaxWidth().height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(trackColor),
+        )
+        Box(
+            Modifier.width(width * fraction).height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(accentColor),
+        )
+        Box(
+            Modifier
+                .offset(x = (width * fraction) - 10.dp)
+                .size(if (focused) 22.dp else 18.dp)
+                .clip(CircleShape)
+                .background(if (focused) Color.White else thumbColor),
+        )
+    }
+}
 
 /** Строка списка дорожек. */
 data class TrackRow(val label: String, val selected: Boolean)

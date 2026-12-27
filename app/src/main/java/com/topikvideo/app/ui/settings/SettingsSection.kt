@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -101,24 +102,9 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // Стиль «Классическое меню»: секции без карточной рамки — чистые строки.
-    if (LocalButtonStyle.current == ButtonStyle.MENU) {
-        Column(modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = TopikColors.TextPrimary,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = TopikColors.TextSecondary,
-            )
-            Spacer(Modifier.height(10.dp))
-            content()
-        }
+    // Стиль «Классическое меню»: секции-контейнеры с тонкой рамкой и заголовком на верхней грани.
+    if (LocalButtonStyle.current == ButtonStyle.CLASSIC) {
+        GroupSection(title = title, subtitle = subtitle, modifier = modifier, content = content)
         return
     }
     Surface(
@@ -143,6 +129,43 @@ fun SettingsSection(
             Spacer(Modifier.height(10.dp))
             content()
         }
+    }
+}
+
+/** Секция-«GroupBox» классического меню: тонкая рамка и заголовок группы на верхней грани. */
+@Composable
+private fun GroupSection(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(modifier = modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, TopikColors.Outline, RoundedCornerShape(4.dp))
+                .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp),
+        ) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TopikColors.TextSecondary,
+            )
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = TopikColors.TextPrimary,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(x = 12.dp, y = 2.dp)
+                .background(TopikColors.Background)
+                .padding(horizontal = 6.dp),
+        )
     }
 }
 

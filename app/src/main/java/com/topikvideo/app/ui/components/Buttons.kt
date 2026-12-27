@@ -50,8 +50,7 @@ fun TvButton(
 ) {
     when (LocalButtonStyle.current) {
         ButtonStyle.MODERN -> ModernButton(text, onClick, modifier, primary, enabled)
-        ButtonStyle.KEYBOARD -> KeyboardButton(text, onClick, modifier, primary, enabled)
-        ButtonStyle.MENU -> MenuButton(text, onClick, modifier, primary, enabled)
+        ButtonStyle.CLASSIC -> MenuButton(text, onClick, modifier, primary, enabled)
     }
 }
 
@@ -224,31 +223,7 @@ fun TvChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modif
                 ChipText(text, selected)
             }
         }
-        ButtonStyle.KEYBOARD -> {
-            var focused by remember { mutableStateOf(false) }
-            val shape = RoundedCornerShape(6.dp)
-            Box(modifier = modifier) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .offset(y = 4.dp)
-                        .clip(shape)
-                        .background(if (selected) Color(0xFFB85710) else Color(0xFF0C0E12)),
-                )
-                Box(
-                    modifier = Modifier
-                        .onFocusChanged { focused = it.isFocused }
-                        .clip(shape)
-                        .background(if (selected) TopikColors.Accent else TopikColors.FieldBackground)
-                        .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.08f), shape)
-                        .clickable(role = Role.Button, onClick = onClick)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    ChipText(text, selected)
-                }
-            }
-        }
-        ButtonStyle.MENU -> {
+        ButtonStyle.CLASSIC -> {
             var focused by remember { mutableStateOf(false) }
             Row(
                 modifier = modifier

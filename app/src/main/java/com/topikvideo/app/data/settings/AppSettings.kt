@@ -51,16 +51,22 @@ enum class TorrentSearchMode {
     TORZNAB,
 }
 
-/** Визуальный стиль основных кнопок интерфейса. */
+/** Вид меню настроек: современные вкладки или классическое двухпанельное меню. */
 enum class ButtonStyle {
-    /** Текущий мягкий стиль (скругление 14 dp, заливка). */
+    /** Современный: три верхние вкладки и карточки-секции. */
     MODERN,
 
-    /** Строгие «клавиатурные» кнопки: тонкая обводка, малое скругление, объёмная тень. */
-    KEYBOARD,
+    /** Классическое меню в стиле BSPlayer: две панели, дерево разделов слева. */
+    CLASSIC,
+}
 
-    /** Строгое минималистичное меню: без рамки в покое, заливка при фокусе. */
-    MENU,
+/** Скин оверлея встроенного плеера. */
+enum class PlayerSkin {
+    /** Современный: прозрачный заголовок и полупрозрачные круглые кнопки. */
+    MODERN,
+
+    /** Ретро BS.Player: голубая глянцевая консоль управления. */
+    RETRO,
 }
 
 /** Пользовательские настройки приложения (хранятся в DataStore Preferences). */
@@ -93,6 +99,8 @@ data class AppSettings(
     val jsParsers: List<JsParserConfig> = emptyList(),
     /** Визуальный стиль основных кнопок интерфейса. */
     val buttonStyle: ButtonStyle = ButtonStyle.MODERN,
+    /** Скин оверлея встроенного плеера. */
+    val playerSkin: PlayerSkin = PlayerSkin.MODERN,
 ) {
     val isTmdbConfigured: Boolean get() = tmdbApiKey.isNotBlank()
 

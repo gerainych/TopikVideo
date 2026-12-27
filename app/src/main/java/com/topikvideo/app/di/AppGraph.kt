@@ -17,6 +17,7 @@ import com.topikvideo.app.data.settings.AppLanguage
 import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.settings.AppSettings
+import com.topikvideo.app.data.settings.PlayerSkin
 import com.topikvideo.app.data.settings.SettingsRepository
 import com.topikvideo.app.data.tmdb.TmdbClient
 import com.topikvideo.app.data.tmdb.TmdbDataSource
@@ -197,6 +198,15 @@ object AppGraph {
         .catch { error ->
             Log.e(TAG, "Не удалось прочитать стиль кнопок", error)
             emit(ButtonStyle.MODERN)
+        }
+
+    /** Скин оверлея встроенного плеера; при ошибке чтения — «Современный». */
+    fun playerSkin(): Flow<PlayerSkin> = settingsRepository.settings
+        .map { it.playerSkin }
+        .distinctUntilChanged()
+        .catch { error ->
+            Log.e(TAG, "Не удалось прочитать скин плеера", error)
+            emit(PlayerSkin.MODERN)
         }
 
     /**

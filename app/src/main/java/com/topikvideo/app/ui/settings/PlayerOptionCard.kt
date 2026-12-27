@@ -52,8 +52,7 @@ fun PlayerOptionCard(
 ) {
     when (LocalButtonStyle.current) {
         ButtonStyle.MODERN -> ModernOption(title, description, selected, onClick, modifier)
-        ButtonStyle.KEYBOARD -> KeyboardOption(title, description, selected, onClick, modifier)
-        ButtonStyle.MENU -> MenuOption(title, description, selected, onClick, modifier)
+        ButtonStyle.CLASSIC -> MenuOption(title, description, selected, onClick, modifier)
     }
 }
 

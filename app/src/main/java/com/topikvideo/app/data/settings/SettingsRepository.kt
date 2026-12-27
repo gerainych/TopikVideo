@@ -124,6 +124,11 @@ class SettingsRepository(context: Context) {
         edit { prefs -> prefs[Keys.BUTTON_STYLE] = style.name }
     }
 
+    /** Скин оверлея встроенного плеера. */
+    suspend fun setPlayerSkin(skin: PlayerSkin) {
+        edit { prefs -> prefs[Keys.PLAYER_SKIN] = skin.name }
+    }
+
     /** Сохраняет все текстовые поля одним атомарным изменением. */
     suspend fun updateTextSettings(
         tmdbApiKey: String,
@@ -178,6 +183,8 @@ class SettingsRepository(context: Context) {
         jsParsers = JsParsersCodec.decode(this[Keys.JS_PARSERS]),
         buttonStyle = ButtonStyle.entries.firstOrNull { it.name == this[Keys.BUTTON_STYLE] }
             ?: ButtonStyle.MODERN,
+        playerSkin = PlayerSkin.entries.firstOrNull { it.name == this[Keys.PLAYER_SKIN] }
+            ?: PlayerSkin.MODERN,
     )
 
     private fun parsePlayer(raw: String?): PlayerType =
@@ -222,5 +229,6 @@ class SettingsRepository(context: Context) {
         val VIMU_APK_URL = stringPreferencesKey("vimu_apk_url")
         val JS_PARSERS = stringPreferencesKey("js_parsers")
         val BUTTON_STYLE = stringPreferencesKey("button_style")
+        val PLAYER_SKIN = stringPreferencesKey("player_skin")
     }
 }
