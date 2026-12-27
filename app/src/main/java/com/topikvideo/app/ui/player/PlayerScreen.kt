@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -363,6 +364,13 @@ fun PlayerScreen(
                 null
             }
             if (skin == PlayerSkin.RETRO) {
+                PlayerClock(
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(horizontal = 48.dp, vertical = 28.dp),
+                )
                 RetroPlayerControls(
                     title = playback.title,
                     subtitle = subtitle,
@@ -386,6 +394,13 @@ fun PlayerScreen(
                     title = playback.title,
                     subtitle = subtitle,
                     modifier = Modifier.align(Alignment.TopCenter),
+                )
+                PlayerClock(
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(horizontal = 48.dp, vertical = 28.dp),
                 )
                 PlayerControls(
                     isPlaying = isPlaying,

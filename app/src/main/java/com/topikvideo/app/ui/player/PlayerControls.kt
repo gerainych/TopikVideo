@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +55,9 @@ import com.topikvideo.app.ui.components.formatTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 
 /** Одиночный шаг перемотки стрелками. */
@@ -71,8 +75,7 @@ private val AccentOrange = Color(0xFFFF7A18)
 
 /** Верхняя строка HUD: название и (для сериалов) сезон/серия на прозрачном фоне. */
 @Composable
-fun PlayerTitleBar(title: String, subtitle: String?, modifier: Modifier = Modifier) {
-    val shadow = Shadow(color = Color.Black, blurRadius = 8f)
+fun PlayerTitleBar(title: String, subtitle: String?, modifier: Modifier = Modifier) {    val shadow = Shadow(color = Color.Black, blurRadius = 8f)
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -94,6 +97,44 @@ fun PlayerTitleBar(title: String, subtitle: String?, modifier: Modifier = Modifi
         }
     }
 }
+
+/**
+ * Блок времени в правом верхнем углу HUD: текущее время устройства «HH:mm» обновляется
+ * в реальном времени, ниже — расчётное время окончания ролика.
+ */
+@Composable
+fun PlayerClock(positionMs: Long, durationMs: Long, modifier: Modifier = Modifier) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    val remaining = (durationMs - positionMs).coerceAtLeast(0L)
+    val endMs = nowMs + remaining
+    val shadow = Shadow(color = Color.Black, blurRadius = 8f)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = formatClock(nowMs),
+            style = MaterialTheme.typography.headlineSmall.copy(shadow = shadow),
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = "Конец в ${formatClock(endMs)}",
+            style = MaterialTheme.typography.bodyMedium.copy(shadow = shadow),
+            color = Color.White.copy(alpha = 0.85f),
+        )
+    }
+}
+
+private fun formatClock(timeMs: Long): String =
+    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timeMs))
 
 /** Нижняя панель управления встроенным плеером в «Современном» скине (D-Pad и сенсор). */
 @Composable

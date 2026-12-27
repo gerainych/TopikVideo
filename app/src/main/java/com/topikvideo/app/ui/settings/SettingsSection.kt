@@ -140,19 +140,19 @@ private fun GroupSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxWidth().padding(top = 10.dp)) {
+    Box(modifier = modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .border(1.dp, Color(0xFFBFC6D2), RoundedCornerShape(4.dp))
-                .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 10.dp),
         ) {
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFC7CEDA),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             content()
         }
         Text(

@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -659,6 +661,7 @@ private fun ModernPlayerTab(
 }
 
 /** Классический режим вкладки «Проигрыватель»: компактные радиокнопки, чекбокс и одна строка установки. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ClassicPlayerTab(
     state: SettingsUiState,
@@ -671,19 +674,19 @@ private fun ClassicPlayerTab(
             title = strings.defaultPlayer,
             subtitle = "Текущий: ${PlayerCatalog.displayName(state.preferredPlayer)}.",
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SELECTABLE_PLAYERS.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { type ->
-                            ClassicRadioOption(
-                                text = PlayerCatalog.displayName(type),
-                                selected = state.preferredPlayer == type,
-                                onClick = { viewModel.selectPlayer(type) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = 2,
+            ) {
+                SELECTABLE_PLAYERS.forEach { type ->
+                    ClassicRadioOption(
+                        text = PlayerCatalog.displayName(type),
+                        selected = state.preferredPlayer == type,
+                        onClick = { viewModel.selectPlayer(type) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -852,8 +855,8 @@ private fun NetworkTab(
                                 text = parser.url,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TopikColors.TextSecondary,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                softWrap = true,
+                                maxLines = 4,
                             )
                         }
                         TvChip(

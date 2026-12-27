@@ -1,6 +1,8 @@
 package com.topikvideo.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,6 +111,7 @@ fun InterfaceModeSection(selected: InterfaceMode, onSelect: (InterfaceMode) -> U
 }
 
 /** Масштаб интерфейса; применяется мгновенно через LocalDensity. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScaleSection(selected: Int, onSelect: (Int) -> Unit) {
     val strings = LocalAppStrings.current
@@ -116,17 +119,24 @@ fun ScaleSection(selected: Int, onSelect: (Int) -> Unit) {
         title = strings.uiScale,
         subtitle = "Увеличьте элементы, если сидите далеко от экрана, или уменьшите, чтобы влезало больше.",
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppSettings.UI_SCALE_OPTIONS.forEach { percent ->
-                // Классическое меню: горизонтальный ряд радиокнопок ◉/○ с крупным белым шрифтом.
-                if (LocalButtonStyle.current == ButtonStyle.CLASSIC) {
+        if (LocalButtonStyle.current == ButtonStyle.CLASSIC) {
+            // Классическое меню: гибкий ряд радиокнопок ◉/○, переносится при крупном масштабе.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppSettings.UI_SCALE_OPTIONS.forEach { percent ->
                     ClassicScaleOption(
                         percent = percent,
                         selected = selected == percent,
                         onClick = { onSelect(percent) },
-                        modifier = Modifier.weight(1f),
                     )
-                } else {
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppSettings.UI_SCALE_OPTIONS.forEach { percent ->
                     TvChip(
                         text = "$percent%",
                         selected = selected == percent,

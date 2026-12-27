@@ -131,7 +131,7 @@ private fun MenuOption(
                 .background(if (focused) TopikColors.FieldBackground.copy(alpha = 0.7f) else Color.Transparent)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 12.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -158,13 +158,15 @@ private fun RowScope.OptionTexts(title: String, description: String) {
             style = MaterialTheme.typography.titleMedium,
             color = TopikColors.TextPrimary,
             fontWeight = FontWeight.SemiBold,
+            softWrap = true,
+            maxLines = 4,
         )
         Text(
             text = description,
             style = MaterialTheme.typography.bodyMedium,
             color = TopikColors.TextSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = true,
+            maxLines = 4,
         )
     }
 }
