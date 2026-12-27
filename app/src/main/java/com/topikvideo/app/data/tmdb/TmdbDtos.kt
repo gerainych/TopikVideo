@@ -27,6 +27,7 @@ data class TmdbItemDto(
     @SerialName("vote_average") val voteAverage: Double? = null,
     val popularity: Double? = null,
     @SerialName("original_language") val originalLanguage: String? = null,
+    @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
 )
 
 @Serializable
@@ -52,7 +53,7 @@ data class TmdbDetailsDto(
 )
 
 @Serializable
-data class TmdbGenreDto(val name: String = "")
+data class TmdbGenreDto(val id: Int = 0, val name: String = "")
 
 @Serializable
 data class TmdbExternalIdsDto(@SerialName("imdb_id") val imdbId: String? = null)

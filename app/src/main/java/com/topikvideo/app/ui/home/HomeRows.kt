@@ -28,6 +28,46 @@ import com.topikvideo.app.ui.components.caption
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.screenPadding
 
+/** Жанры для фильтра главного экрана. null — «Все» (сброс фильтра). */
+object HomeGenres {
+    data class Genre(val id: Int?, val label: String)
+
+    val ALL: List<Genre> = listOf(
+        Genre(null, "Все"),
+        Genre(9648, "Детектив"),
+        Genre(10749, "Мелодрама"),
+        Genre(27, "Ужасы"),
+        Genre(35, "Комедия"),
+        Genre(10751, "Семейные"),
+        Genre(16, "Мультфильмы"),
+        Genre(53, "Триллеры"),
+        Genre(878, "Фантастика"),
+        Genre(12, "Приключения"),
+        Genre(99, "Документальные"),
+    )
+}
+
+/** Компактная прокручиваемая полоса фильтр-кнопок по жанрам (D-Pad). */
+@Composable
+fun GenreFilterBar(selectedId: Int?, onSelect: (Int?) -> Unit, loading: Boolean = false) {
+    Column {
+        RowTitle(if (loading) "Жанры · загрузка…" else "Жанры")
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = screenPadding(), vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(HomeGenres.ALL, key = { it.id?.toString() ?: "all" }) { genre ->
+                TvChip(
+                    text = genre.label,
+                    selected = selectedId == genre.id,
+                    onClick = { onSelect(genre.id) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun MediaRow(
     title: String,

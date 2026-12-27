@@ -98,7 +98,7 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { DetailsHeader(details) }
-            item { PlayButtons(state, onPlay, onFocusTop = scrollToTop) }
+            item { PlayButtons(state, onPlay, viewModel::toggleFavorite, onFocusTop = scrollToTop) }
             item { EpisodePicker(state, { viewModel.selectSeason(it) }, viewModel::selectEpisode) }
 
             // Ниже главной кнопки — только компактный ряд из трёх кнопок качества
@@ -134,7 +134,12 @@ fun DetailsScreen(viewModel: DetailsViewModel, onPlay: (PlayRequest) -> Unit, on
 }
 
 @Composable
-private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, onFocusTop: () -> Unit) {
+private fun PlayButtons(
+    state: DetailsUiState,
+    onPlay: (PlayRequest) -> Unit,
+    onToggleFavorite: () -> Unit,
+    onFocusTop: () -> Unit,
+) {
     val media = state.details?.summary ?: return
     // Единственная кнопка запуска: умный подбор лучшего файла (1080p → 720p → 4K,
     // баланс 3–4 ГБ и максимальная скорость потока). Онлайн-поток — крайний случай.
@@ -185,6 +190,12 @@ private fun PlayButtons(state: DetailsUiState, onPlay: (PlayRequest) -> Unit, on
                 modifier = Modifier.focusRequester(focus),
                 primary = true,
                 enabled = target != null,
+            )
+            // Значок «закладка» рядом с главной кнопкой: подсветка статуса и фокус D-Pad.
+            TvButton(
+                text = if (state.isFavorite) "♥" else "♡",
+                onClick = onToggleFavorite,
+                primary = state.isFavorite,
             )
         }
         if (target != null) {

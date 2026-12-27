@@ -49,7 +49,7 @@ fun SettingsHeader(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Версия ${com.topikvideo.app.BuildConfig.VERSION_NAME} • ${com.topikvideo.app.BuildConfig.BUILD_DATE}",
+            text = com.topikvideo.app.data.AppVersion.full,
             style = MaterialTheme.typography.bodyLarge,
             color = TopikColors.Accent,
         )

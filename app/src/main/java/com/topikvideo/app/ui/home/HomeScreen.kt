@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,12 +48,31 @@ class HomeActions(
 fun HomeScreen(actions: HomeActions, viewModel: HomeViewModel = viewModel()) {
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val history by viewModel.continueWatching.collectAsStateWithLifecycle()
+    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val selectedGenre by viewModel.selectedGenre.collectAsStateWithLifecycle()
+    val discover by viewModel.discover.collectAsStateWithLifecycle()
     val tmdbDump by com.topikvideo.app.data.tmdb.TmdbDiagnostics.dump.collectAsStateWithLifecycle()
     // Голосовой ввод на главной: распознанное уходит в поиск.
     val voice = rememberVoiceInput { text ->
         VoiceQueryBus.post(text)
         actions.onSearch()
     }
+
+    // Каталог и история обновляются автоматически при открытии главного экрана.
+    LaunchedEffect(Unit) { viewModel.refreshCatalog() }
+
+    // Жанр применяется ко всем подборкам, кроме «Продолжить просмотр» и «Избранное».
+    val genre = selectedGenre
+    fun filtered(base: List<MediaSummary>, extra: List<MediaSummary>): List<MediaSummary> =
+        if (genre == null) {
+            base
+        } else {
+            (base.filter { genre in it.genreIds } + extra)
+                .distinctBy { "${it.type}:${it.id}" }
+        }
+    val newMovies = filtered(catalog.newMovies, discover.movies)
+    val newShows = filtered(catalog.newShows, discover.shows)
+    val popular = filtered(catalog.popular, discover.movies + discover.shows)
 
     Column(
         modifier = Modifier
@@ -75,9 +93,14 @@ fun HomeScreen(actions: HomeActions, viewModel: HomeViewModel = viewModel()) {
             },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TopBar(actions, loading = catalog.loading, onRefresh = viewModel::retry)
+        TopBar(actions)
         ContinueWatchingRow(history, actions.onOpenHistory) { viewModel.removeFromHistory(it.key) }
-        if (catalog.loading) LoadingView()
+        GenreFilterBar(
+            selectedId = selectedGenre,
+            onSelect = viewModel::selectGenre,
+            loading = discover.loading,
+        )
+        if (catalog.loading && genre == null) LoadingView()
         catalog.error?.let {
             MessageView(
                 text = "$it\n\n--- Диагностика TMDB ---\n$tmdbDump",
@@ -87,44 +110,44 @@ fun HomeScreen(actions: HomeActions, viewModel: HomeViewModel = viewModel()) {
         }
         MediaRow(
             title = "Новинки кино",
-            items = catalog.newMovies,
+            items = newMovies,
             onOpen = actions.onOpenMedia,
             loadingMore = catalog.freshLoadingMore,
-            onLoadMore = if (catalog.freshHasMore) viewModel::loadMoreFresh else null,
+            onLoadMore = if (genre == null && catalog.freshHasMore) viewModel::loadMoreFresh else null,
         )
         MediaRow(
             title = "Новые сериалы",
-            items = catalog.newShows,
+            items = newShows,
             onOpen = actions.onOpenMedia,
             loadingMore = catalog.freshLoadingMore,
-            onLoadMore = if (catalog.freshHasMore) viewModel::loadMoreFresh else null,
+            onLoadMore = if (genre == null && catalog.freshHasMore) viewModel::loadMoreFresh else null,
         )
         MediaRow(
             title = "Популярное",
-            items = catalog.popular,
+            items = popular,
             onOpen = actions.onOpenMedia,
             loadingMore = catalog.popularLoadingMore,
-            onLoadMore = if (catalog.popularHasMore) viewModel::loadMorePopular else null,
+            onLoadMore = if (genre == null && catalog.popularHasMore) viewModel::loadMorePopular else null,
         )
-        // Нижняя кнопка обновления: удобно на пульте после просмотра лент.
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            TvButton(
-                text = if (catalog.loading) "Обновление…" else "Обновить",
-                onClick = viewModel::retry,
-                enabled = !catalog.loading,
-                modifier = Modifier.padding(horizontal = screenPadding()),
-            )
-        }
+        // Избранное — всегда полный список, фильтр по жанрам на него не влияет.
+        MediaRow(
+            title = "Избранное",
+            items = favorites,
+            onOpen = actions.onOpenMedia,
+        )
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TopBar(actions: HomeActions, loading: Boolean, onRefresh: () -> Unit) {
+private fun TopBar(actions: HomeActions) {
     val strings = com.topikvideo.app.data.settings.LocalAppStrings.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.padding(horizontal = screenPadding()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Text(
             text = "TopikVideo",
             style = MaterialTheme.typography.headlineMedium,
@@ -137,13 +160,7 @@ private fun TopBar(actions: HomeActions, loading: Boolean, onRefresh: () -> Unit
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TvButton(strings.search, actions.onSearch, Modifier.focusRequester(focus))
-            TvButton(strings.magnet, actions.onMagnet)
             TvButton(strings.settings, actions.onSettings)
-            TvButton(
-                text = if (loading) strings.updating else strings.refresh,
-                onClick = onRefresh,
-                enabled = !loading,
-            )
         }
     }
 }

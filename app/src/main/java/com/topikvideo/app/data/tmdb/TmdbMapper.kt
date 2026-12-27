@@ -26,6 +26,7 @@ object TmdbMapper {
         rating = rating(dto.voteAverage),
         popularity = dto.popularity ?: 0.0,
         originalLanguage = dto.originalLanguage,
+        genreIds = dto.genreIds,
     )
 
     fun details(dto: TmdbDetailsDto, type: MediaType, imageBase: String): MediaDetails {

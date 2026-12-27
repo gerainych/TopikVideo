@@ -17,6 +17,8 @@ data class MediaSummary(
     val popularity: Double = 0.0,
     /** Оригинальный язык TMDB (ISO 639-1) — резерв для предупреждения о языке. */
     val originalLanguage: String? = null,
+    /** Идентификаторы жанров TMDB — для фильтра главного экрана. */
+    val genreIds: List<Int> = emptyList(),
 )
 
 data class TrendingCatalog(

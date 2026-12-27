@@ -6,13 +6,15 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [WatchHistoryEntity::class, SearchHistoryEntity::class, WatchProgressEntity::class],
-    version = 2,
+    entities = [WatchHistoryEntity::class, SearchHistoryEntity::class, WatchProgressEntity::class, FavoriteEntity::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class HistoryDatabase : RoomDatabase() {
 
     abstract fun historyDao(): HistoryDao
+
+    abstract fun favoritesDao(): FavoritesDao
 
     companion object {
         fun create(context: Context): HistoryDatabase =

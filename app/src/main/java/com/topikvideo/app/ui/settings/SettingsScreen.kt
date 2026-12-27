@@ -30,7 +30,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.topikvideo.app.data.AppVersion
 import com.topikvideo.app.data.player.PlayerCatalog
+import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.data.settings.LocalAppStrings
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.data.settings.TorrentEngineType
@@ -150,15 +152,24 @@ private fun GeneralTab(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // 1–2) Обновление и отчёт — первыми строками.
-        SettingsSection(title = strings.checkUpdates, subtitle = "Проверка новой версии приложения.") {
+        SettingsSection(title = strings.checkUpdates, subtitle = "Проверка новой версии и установка стабильной сборки.") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvButton(
-                    text = if (state.checkingUpdate) "Проверка…" else strings.checkUpdates,
-                    enabled = !state.checkingUpdate,
-                    onClick = viewModel::checkForUpdate,
-                    modifier = Modifier.fillMaxWidth().focusRequester(topFocus),
-                    primary = true,
-                )
+                // Две кнопки обновления в одну горизонтальную строку.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvButton(
+                        text = if (state.checkingUpdate) "Проверка…" else strings.checkUpdates,
+                        enabled = !state.checkingUpdate,
+                        onClick = viewModel::checkForUpdate,
+                        modifier = Modifier.weight(1f).focusRequester(topFocus),
+                        primary = true,
+                    )
+                    TvButton(
+                        text = if (state.installingStable) "Поиск стабильной…" else "Последняя стабильная",
+                        enabled = !state.installingStable,
+                        onClick = viewModel::installStableRelease,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 // Компактный откат к предыдущему релизу — сразу под проверкой обновлений.
                 Row {
                     TvButton(
@@ -195,10 +206,13 @@ private fun GeneralTab(
         InterfaceModeSection(state.interfaceMode, viewModel::selectInterfaceMode)
         ScaleSection(state.uiScalePercent, viewModel::selectUiScale)
 
+        // Стиль кнопок: применяется мгновенно ко всем основным кнопкам.
+        ButtonStyleSection(state.buttonStyle, viewModel::selectButtonStyle)
+
         // 5) О программе и поддержка.
         SettingsSection(
             title = strings.about,
-            subtitle = "Версия ${com.topikvideo.app.BuildConfig.VERSION_NAME} • ${com.topikvideo.app.BuildConfig.BUILD_DATE}",
+            subtitle = AppVersion.full,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TvButton(
@@ -213,6 +227,38 @@ private fun GeneralTab(
                     primary = true,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ButtonStyleSection(selected: ButtonStyle, onSelect: (ButtonStyle) -> Unit) {
+    SettingsSection(
+        title = "Стиль кнопок",
+        subtitle = "Внешний вид основных кнопок интерфейса. Применяется сразу.",
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlayerOptionCard(
+                title = "Современный",
+                description = "Текущий мягкий стиль с заливкой и крупным скруглением.",
+                selected = selected == ButtonStyle.MODERN,
+                onClick = { onSelect(ButtonStyle.MODERN) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PlayerOptionCard(
+                title = "Клавиатурный",
+                description = "Строгие кнопки: обводка 1 dp, скругление 6 dp, объёмная тень.",
+                selected = selected == ButtonStyle.KEYBOARD,
+                onClick = { onSelect(ButtonStyle.KEYBOARD) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PlayerOptionCard(
+                title = "Классическое меню",
+                description = "Минималистичные пункты без рамок, чёткая заливка при фокусе.",
+                selected = selected == ButtonStyle.MENU,
+                onClick = { onSelect(ButtonStyle.MENU) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

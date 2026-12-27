@@ -119,6 +119,11 @@ class SettingsRepository(context: Context) {
         edit { prefs -> prefs[Keys.JS_PARSERS] = JsParsersCodec.encode(parsers) }
     }
 
+    /** Визуальный стиль кнопок; применяется мгновенно. */
+    suspend fun setButtonStyle(style: ButtonStyle) {
+        edit { prefs -> prefs[Keys.BUTTON_STYLE] = style.name }
+    }
+
     /** Сохраняет все текстовые поля одним атомарным изменением. */
     suspend fun updateTextSettings(
         tmdbApiKey: String,
@@ -171,6 +176,8 @@ class SettingsRepository(context: Context) {
         autoplayNextEpisode = this[Keys.AUTOPLAY_NEXT] ?: true,
         vimuApkUrl = this[Keys.VIMU_APK_URL].orEmpty(),
         jsParsers = JsParsersCodec.decode(this[Keys.JS_PARSERS]),
+        buttonStyle = ButtonStyle.entries.firstOrNull { it.name == this[Keys.BUTTON_STYLE] }
+            ?: ButtonStyle.MODERN,
     )
 
     private fun parsePlayer(raw: String?): PlayerType =
@@ -214,5 +221,6 @@ class SettingsRepository(context: Context) {
         val AUTOPLAY_NEXT = booleanPreferencesKey("autoplay_next")
         val VIMU_APK_URL = stringPreferencesKey("vimu_apk_url")
         val JS_PARSERS = stringPreferencesKey("js_parsers")
+        val BUTTON_STYLE = stringPreferencesKey("button_style")
     }
 }

@@ -72,6 +72,7 @@ private data class CachedMedia(
     val backdropUrl: String?,
     val year: Int?,
     val rating: Double?,
+    val genreIds: List<Int> = emptyList(),
 )
 
 private fun MediaSummary.toCached() = CachedMedia(
@@ -84,6 +85,7 @@ private fun MediaSummary.toCached() = CachedMedia(
     backdropUrl = backdropUrl,
     year = year,
     rating = rating,
+    genreIds = genreIds,
 )
 
 private fun CachedMedia.toMedia() = MediaSummary(
@@ -96,4 +98,5 @@ private fun CachedMedia.toMedia() = MediaSummary(
     backdropUrl = backdropUrl,
     year = year,
     rating = rating,
+    genreIds = genreIds,
 )

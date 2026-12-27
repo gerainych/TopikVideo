@@ -3,6 +3,7 @@ package com.topikvideo.app.di
 import android.content.Context
 import android.util.Log
 import coil.Coil
+import com.topikvideo.app.data.history.FavoritesRepository
 import com.topikvideo.app.data.history.HistoryDatabase
 import com.topikvideo.app.data.history.HistoryRepository
 import com.topikvideo.app.data.media.MediaRepository
@@ -12,6 +13,7 @@ import com.topikvideo.app.data.playback.PlaybackStarter
 import com.topikvideo.app.data.playback.StreamRegistry
 import com.topikvideo.app.data.playback.TorrentFileFetcher
 import com.topikvideo.app.data.settings.AppLanguage
+import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.SettingsRepository
@@ -67,6 +69,8 @@ object AppGraph {
     lateinit var onlineStreamRepository: OnlineStreamRepository
         private set
     lateinit var historyRepository: HistoryRepository
+        private set
+    lateinit var favoritesRepository: FavoritesRepository
         private set
     lateinit var sessions: PlaybackSessions
         private set
@@ -149,7 +153,9 @@ object AppGraph {
                 httpClient = NetworkModule.okHttpClient,
                 json = NetworkModule.json,
             )
-            historyRepository = HistoryRepository(HistoryDatabase.create(appContext).historyDao())
+            val historyDatabase = HistoryDatabase.create(appContext)
+            historyRepository = HistoryRepository(historyDatabase.historyDao())
+            favoritesRepository = FavoritesRepository(historyDatabase.favoritesDao())
             initialized = true
         }
     }
@@ -179,6 +185,15 @@ object AppGraph {
         .catch { error ->
             Log.e(TAG, "Не удалось прочитать язык интерфейса", error)
             emit(AppLanguage.DEFAULT)
+        }
+
+    /** Стиль кнопок интерфейса; при ошибке чтения — «Современный». */
+    fun buttonStyle(): Flow<ButtonStyle> = settingsRepository.settings
+        .map { it.buttonStyle }
+        .distinctUntilChanged()
+        .catch { error ->
+            Log.e(TAG, "Не удалось прочитать стиль кнопок", error)
+            emit(ButtonStyle.MODERN)
         }
 
     /** Фоновые задачи старта. Торрент-движок и локальный сервер здесь не запускаются. */

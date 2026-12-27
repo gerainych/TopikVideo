@@ -53,6 +53,10 @@ class MediaRepository(
     /** Страница новинок для бесконечной прокрутки. */
     suspend fun freshPage(page: Int): Result<PagedCatalog> = resultOf { tmdb.freshPage(page) }
 
+    /** Каталог выбранного жанра TMDB (/discover) для фильтра главного экрана. */
+    suspend fun discoverPage(type: MediaType, genreId: Int, page: Int = 1): Result<PagedCatalog> =
+        resultOf { tmdb.discoverPage(type, genreId, page) }
+
     suspend fun search(query: String): Result<List<MediaSummary>> = resultOf { tmdb.search(query) }
 
     /**

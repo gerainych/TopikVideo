@@ -41,6 +41,24 @@ interface TmdbApi {
         @Query("page") page: Int = 1,
     ): TmdbPageDto
 
+    @GET("discover/movie")
+    suspend fun discoverMovies(
+        @Query("api_key") apiKey: String,
+        @Query("with_genres") genres: String,
+        @Query("language") language: String = LANGUAGE,
+        @Query("page") page: Int = 1,
+        @Query("sort_by") sortBy: String = "popularity.desc",
+    ): TmdbPageDto
+
+    @GET("discover/tv")
+    suspend fun discoverShows(
+        @Query("api_key") apiKey: String,
+        @Query("with_genres") genres: String,
+        @Query("language") language: String = LANGUAGE,
+        @Query("page") page: Int = 1,
+        @Query("sort_by") sortBy: String = "popularity.desc",
+    ): TmdbPageDto
+
     @GET("search/multi")
     suspend fun searchMulti(
         @Query("api_key") apiKey: String,

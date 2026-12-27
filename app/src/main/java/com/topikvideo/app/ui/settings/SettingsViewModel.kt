@@ -14,6 +14,7 @@ import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.settings.JsParserConfig
 import com.topikvideo.app.data.settings.Languages
 import com.topikvideo.app.data.settings.PlayerType
+import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.data.settings.SettingsRepository
 import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.data.settings.TorrentSearchMode
@@ -21,6 +22,7 @@ import com.topikvideo.app.data.trackers.TrackersRepository
 import com.topikvideo.app.data.update.ApkInstaller
 import com.topikvideo.app.data.update.ComponentInstaller
 import com.topikvideo.app.data.update.InstallableComponent
+import com.topikvideo.app.data.update.StableReleaseFinder
 import com.topikvideo.app.data.update.UpdateChecker
 import com.topikvideo.app.data.update.UpdateStatus
 import com.topikvideo.app.di.AppGraph
@@ -90,6 +92,10 @@ data class SettingsUiState(
     val installMessage: String? = null,
     val sendingReport: Boolean = false,
     val reportMessage: String? = null,
+    /** Визуальный стиль кнопок интерфейса. */
+    val buttonStyle: ButtonStyle = ButtonStyle.MODERN,
+    /** Идёт поиск и загрузка последней стабильной версии. */
+    val installingStable: Boolean = false,
 ) {
     /** Варианты языка звуковых дорожек для текущего региона. */
     val audioOptions: List<com.topikvideo.app.data.settings.AudioLanguageOption>
@@ -134,6 +140,7 @@ class SettingsViewModel(
                     autoplayNextEpisode = settings.autoplayNextEpisode,
                     vimuApkUrl = settings.vimuApkUrl,
                     jsParsers = settings.jsParsers,
+                    buttonStyle = settings.buttonStyle,
                     loaded = true,
                 )
             }
@@ -363,6 +370,12 @@ class SettingsViewModel(
         persist { settingsRepository.setUiScale(value) }
     }
 
+    /** Стиль кнопок применяется мгновенно. */
+    fun selectButtonStyle(style: ButtonStyle) {
+        _uiState.update { it.copy(buttonStyle = style, message = null) }
+        persist { settingsRepository.setButtonStyle(style) }
+    }
+
     /** Выбор режима поиска раздач применяется сразу. */
     fun selectSearchMode(mode: TorrentSearchMode) {
         _uiState.update { it.copy(torrentSearchMode = mode, message = null) }
@@ -436,6 +449,46 @@ class SettingsViewModel(
                 setUpdateMessage(error.message ?: "Не удалось проверить обновления", failed = true)
             } finally {
                 _uiState.update { it.copy(checkingUpdate = false) }
+            }
+        }
+    }
+
+    /** Ищет последнюю стабильную версию, скачивает её APK через /gh-dl/ и запускает установку. */
+    fun installStableRelease() {
+        if (_uiState.value.installingStable) return
+        _uiState.update { it.copy(installingStable = true, updateMessage = null, updateFailed = false) }
+        viewModelScope.launch {
+            try {
+                val release = StableReleaseFinder.find(NetworkModule.okHttpClient)
+                when {
+                    release == null ->
+                        setUpdateMessage("Стабильные версии не найдены", failed = true)
+                    release.apkUrl.isNullOrBlank() ->
+                        setUpdateMessage("В релизе ${release.version} нет APK", failed = true)
+                    else -> {
+                        setUpdateMessage("Загрузка стабильной версии ${release.version}…", failed = false)
+                        val apk = ApkInstaller.download(
+                            NetworkModule.okHttpClient,
+                            AppGraph.appContext,
+                            release.apkUrl,
+                        )
+                        val started = ApkInstaller.install(AppGraph.appContext, apk)
+                        setUpdateMessage(
+                            if (started) {
+                                "Стабильная версия ${release.version} загружена — подтвердите установку"
+                            } else {
+                                "Разрешите установку из неизвестных источников и повторите"
+                            },
+                            failed = false,
+                        )
+                    }
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                setUpdateMessage(error.message ?: "Не удалось получить стабильную версию", failed = true)
+            } finally {
+                _uiState.update { it.copy(installingStable = false) }
             }
         }
     }

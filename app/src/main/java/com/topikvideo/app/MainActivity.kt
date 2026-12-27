@@ -15,10 +15,12 @@ import androidx.compose.ui.unit.Density
 import com.topikvideo.app.crash.CrashReporter
 import com.topikvideo.app.data.settings.AppLanguage
 import com.topikvideo.app.data.settings.AppStrings
+import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.di.AppGraph
 import com.topikvideo.app.ui.crash.CrashReportScreen
 import com.topikvideo.app.ui.navigation.AppNavigation
+import com.topikvideo.app.ui.theme.LocalButtonStyle
 import com.topikvideo.app.ui.theme.LocalInterfaceMode
 import com.topikvideo.app.ui.theme.TopikTheme
 
@@ -58,6 +60,9 @@ private fun AppContent() {
     val scale by produceState(1f) {
         AppGraph.uiScalePercent().collect { value = it / 100f }
     }
+    val buttonStyle by produceState(ButtonStyle.MODERN) {
+        AppGraph.buttonStyle().collect { value = it }
+    }
     // Интерфейс всегда на русском (без принудительного перевода под язык/регион).
     val strings = remember { AppStrings(AppLanguage.RUSSIAN) }
     // Масштаб применяется через density в корне темы — мгновенно, без перезапуска.
@@ -67,6 +72,7 @@ private fun AppContent() {
     }
     CompositionLocalProvider(
         LocalInterfaceMode provides mode,
+        LocalButtonStyle provides buttonStyle,
         com.topikvideo.app.data.settings.LocalAppStrings provides strings,
         LocalDensity provides density,
     ) {

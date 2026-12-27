@@ -22,6 +22,8 @@ data class DetailsUiState(
     val releasesNotice: String? = null,
     val filter: ReleaseFilterState = ReleaseFilterState(),
     val history: WatchHistoryEntity? = null,
+    /** Тайтл добавлен в избранное (закладку). */
+    val isFavorite: Boolean = false,
     /** Выбранный язык озвучки (ISO 639-1) — для предупреждения о языке раздачи. */
     val audioLanguage: String = "ru",
 ) {

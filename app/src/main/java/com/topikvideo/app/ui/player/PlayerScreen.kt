@@ -36,6 +36,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.domain.model.MediaType
 import com.topikvideo.app.log.ErrorLogManager
 import com.topikvideo.app.ui.components.MessageView
 import com.topikvideo.app.ui.playback.ActivePlayback
@@ -46,8 +47,12 @@ import kotlinx.coroutines.launch
 
 private const val SAVE_INTERVAL_MS = 10_000L
 private const val SEEK_STEP_MS = 10_000L
+private const val OVERLAY_HIDE_MS = 5_000L
 
 private enum class TrackPanelKind { AUDIO, TEXT }
+
+/** Плеер и его TrackSelector создаются вместе, чтобы selector не инициализировался повторно. */
+private class PlayerBundle(val player: ExoPlayer, val selector: DefaultTrackSelector)
 
 /** Встроенный плеер на Media3 ExoPlayer: продолжение просмотра, D-Pad, дорожки MKV. */
 @Composable
@@ -58,17 +63,24 @@ fun PlayerScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val selector = remember { DefaultTrackSelector(context) }
-    val player = remember(playback.url) {
-        ExoPlayer.Builder(context).setTrackSelector(selector).build().apply {
+    // DefaultTrackSelector создаётся строго внутри того же remember, что и ExoPlayer:
+    // один selector не инициализируется повторно при рекомпозиции Compose.
+    val bundle = remember(playback.url) {
+        val selector = DefaultTrackSelector(context)
+        val player = ExoPlayer.Builder(context).setTrackSelector(selector).build().apply {
             setMediaItem(MediaItem.fromUri(playback.url), playback.startPositionMs.coerceAtLeast(0L))
             prepare()
             playWhenReady = true
         }
+        PlayerBundle(player, selector)
     }
+    val player = bundle.player
+    val selector = bundle.selector
     val rootFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     var controlsVisible by remember { mutableStateOf(false) }
+    // Тикает при взаимодействии — сбрасывает таймер автоскрытия оверлея.
+    var controlsTick by remember { mutableIntStateOf(0) }
     var panel by remember { mutableStateOf<TrackPanelKind?>(null) }
     var tracksVersion by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(true) }
@@ -113,6 +125,11 @@ fun PlayerScreen(
     fun seekBy(deltaMs: Long) {
         val duration = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
         player.seekTo((player.currentPosition + deltaMs).coerceIn(0L, duration))
+    }
+
+    fun seekTo(positionMs: Long) {
+        val duration = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        player.seekTo(positionMs.coerceIn(0L, duration))
     }
 
     fun togglePlay() {
@@ -191,6 +208,14 @@ fun PlayerScreen(
     }
     LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
 
+    // Автоскрытие оверлея через 5 секунд бездействия.
+    LaunchedEffect(controlsVisible, panel, controlsTick) {
+        if (controlsVisible && panel == null) {
+            delay(OVERLAY_HIDE_MS)
+            controlsVisible = false
+        }
+    }
+
     BackHandler {
         when {
             panel != null -> panel = null
@@ -215,11 +240,14 @@ fun PlayerScreen(
                     return@onPreviewKeyEvent true
                 }
                 if (controlsVisible || panel != null || event.type != KeyEventType.KeyDown) {
+                    // Виден оверлей: клавиши обрабатывает сфокусированная кнопка.
+                    if (controlsVisible || panel != null) controlsTick++
                     return@onPreviewKeyEvent false
                 }
                 when (event.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.MediaPlayPause -> {
-                        togglePlay()
+                        // Первое ОК скрытого оверлея только показывает HUD и фокусирует «Пауза/Плей».
+                        controlsVisible = true
                         true
                     }
                     Key.DirectionLeft, Key.MediaRewind -> {
@@ -259,9 +287,10 @@ fun PlayerScreen(
                 durationMs = durationMs,
                 playFocus = playFocus,
                 onExit = ::exitPlayer,
-                onSeekBack = { seekBy(-SEEK_STEP_MS) },
                 onTogglePlay = ::togglePlay,
-                onSeekForward = { seekBy(SEEK_STEP_MS) },
+                onSeekTo = ::seekTo,
+                onPrevious = { seekTo(0L) },
+                onNext = { if (playback.mediaType == MediaType.TV) onEnded() },
                 onAudio = { panel = TrackPanelKind.AUDIO },
                 onSubtitles = { panel = TrackPanelKind.TEXT },
                 modifier = Modifier.align(Alignment.BottomCenter),

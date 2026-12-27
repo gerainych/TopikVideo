@@ -77,6 +77,28 @@ class TmdbDataSource(
         }
     }
 
+    /** Каталог жанра (TMDB /discover) для фильтра главного экрана. */
+    suspend fun discoverPage(type: MediaType, genreId: Int, page: Int = 1): PagedCatalog =
+        call { key, imageBase, lang ->
+            val api = apiProvider()
+            val genres = genreId.toString()
+            if (type == MediaType.MOVIE) {
+                val result = api.discoverMovies(key, genres, language = lang, page = page)
+                PagedCatalog(
+                    movies = result.results.map { TmdbMapper.summary(it, MediaType.MOVIE, imageBase) },
+                    shows = emptyList(),
+                    hasMore = page < maxOf(result.totalPages, page),
+                )
+            } else {
+                val result = api.discoverShows(key, genres, language = lang, page = page)
+                PagedCatalog(
+                    movies = emptyList(),
+                    shows = result.results.map { TmdbMapper.summary(it, MediaType.TV, imageBase) },
+                    hasMore = page < maxOf(result.totalPages, page),
+                )
+            }
+        }
+
     /** Поиск фильмов и сериалов; персоны из выдачи отбрасываются. */
     suspend fun search(query: String): List<MediaSummary> {
         val trimmed = query.trim()

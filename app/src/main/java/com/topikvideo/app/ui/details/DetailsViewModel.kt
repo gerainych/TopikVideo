@@ -43,7 +43,18 @@ class DetailsViewModel(private val type: MediaType, private val id: Int) : ViewM
                 _state.update { it.copy(history = entry) }
             }
         }
+        viewModelScope.launch {
+            AppGraph.favoritesRepository.observeIsFavorite(historyKey).collect { favorite ->
+                _state.update { it.copy(isFavorite = favorite) }
+            }
+        }
         load()
+    }
+
+    /** Добавляет или удаляет текущий тайтл из избранного. */
+    fun toggleFavorite() {
+        val summary = _state.value.details?.summary ?: return
+        viewModelScope.launch { AppGraph.favoritesRepository.toggle(summary) }
     }
 
     fun load() {

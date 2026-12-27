@@ -60,7 +60,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 AboutRow("Дата создания", "Декабрь 2026")
                 AboutRow(
                     "Версия приложения",
-                    "Версия ${BuildConfig.VERSION_NAME} • ${BuildConfig.BUILD_DATE}",
+                    com.topikvideo.app.data.AppVersion.full,
                 )
                 TvButton(
                     text = "Закрыть",

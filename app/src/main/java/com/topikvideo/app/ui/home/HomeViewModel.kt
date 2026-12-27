@@ -7,6 +7,7 @@ import com.topikvideo.app.di.AppGraph
 import com.topikvideo.app.domain.model.MediaSummary
 import com.topikvideo.app.domain.model.MediaType
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,13 @@ data class HomeCatalog(
     val popularLoadingMore: Boolean = false,
 )
 
+/** Результаты подгрузки каталога выбранного жанра (/discover). */
+data class GenreDiscover(
+    val loading: Boolean = false,
+    val movies: List<MediaSummary> = emptyList(),
+    val shows: List<MediaSummary> = emptyList(),
+)
+
 class HomeViewModel : ViewModel() {
 
     private val repository = AppGraph.mediaRepository
@@ -42,6 +50,19 @@ class HomeViewModel : ViewModel() {
 
     private val _catalog = MutableStateFlow(HomeCatalog())
     val catalog: StateFlow<HomeCatalog> = _catalog.asStateFlow()
+
+    /** Выбранный жанр фильтра (null — «Все»). */
+    private val _selectedGenre = MutableStateFlow<Int?>(null)
+    val selectedGenre: StateFlow<Int?> = _selectedGenre.asStateFlow()
+
+    private val _discover = MutableStateFlow(GenreDiscover())
+    val discover: StateFlow<GenreDiscover> = _discover.asStateFlow()
+    private var discoverJob: Job? = null
+
+    /** Избранное (закладки) в виде карточек каталога. */
+    val favorites: StateFlow<List<MediaSummary>> = AppGraph.favoritesRepository.favorites
+        .map { list -> list.map { it.toSummary() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Номер последней загруженной страницы каждого списка. */
     private var freshPage = 1
@@ -87,6 +108,41 @@ class HomeViewModel : ViewModel() {
     }
 
     fun retry() = retries.update { it + 1 }
+
+    /** Обновление каталога при открытии главного экрана. */
+    fun refreshCatalog() {
+        if (!_catalog.value.loading) retry()
+    }
+
+    /** Выбор жанра фильтра: «Все» (null) или идентификатор жанра TMDB. */
+    fun selectGenre(genreId: Int?) {
+        if (_selectedGenre.value == genreId) return
+        _selectedGenre.value = genreId
+        discoverJob?.cancel()
+        if (genreId == null) {
+            _discover.value = GenreDiscover()
+            return
+        }
+        loadDiscover(genreId)
+    }
+
+    /** Подгружает /discover/movie и /discover/tv для выбранного жанра. */
+    private fun loadDiscover(genreId: Int) {
+        _discover.value = GenreDiscover(loading = true)
+        discoverJob = viewModelScope.launch {
+            val movies = async { repository.discoverPage(MediaType.MOVIE, genreId) }
+            val shows = async { repository.discoverPage(MediaType.TV, genreId) }
+            val moviePage = runCatching { movies.await() }.getOrNull()?.getOrNull()
+            val showPage = runCatching { shows.await() }.getOrNull()?.getOrNull()
+            // Пока грузилось, пользователь мог переключить жанр — не перетираем новое состояние.
+            if (_selectedGenre.value != genreId) return@launch
+            _discover.value = GenreDiscover(
+                loading = false,
+                movies = moviePage?.movies.orEmpty(),
+                shows = showPage?.shows.orEmpty(),
+            )
+        }
+    }
 
     fun removeFromHistory(key: String) {
         viewModelScope.launch { AppGraph.historyRepository.removeWatch(key) }

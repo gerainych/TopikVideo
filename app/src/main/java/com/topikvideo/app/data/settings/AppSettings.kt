@@ -51,6 +51,18 @@ enum class TorrentSearchMode {
     TORZNAB,
 }
 
+/** Визуальный стиль основных кнопок интерфейса. */
+enum class ButtonStyle {
+    /** Текущий мягкий стиль (скругление 14 dp, заливка). */
+    MODERN,
+
+    /** Строгие «клавиатурные» кнопки: тонкая обводка, малое скругление, объёмная тень. */
+    KEYBOARD,
+
+    /** Строгое минималистичное меню: без рамки в покое, заливка при фокусе. */
+    MENU,
+}
+
 /** Пользовательские настройки приложения (хранятся в DataStore Preferences). */
 data class AppSettings(
     val tmdbApiKey: String = DEFAULT_TMDB_API_KEY,
@@ -79,6 +91,8 @@ data class AppSettings(
     val vimuApkUrl: String = "",
     /** Подключённые внешние JS-парсеры онлайн-источников (.m3u8 / .mp4). */
     val jsParsers: List<JsParserConfig> = emptyList(),
+    /** Визуальный стиль основных кнопок интерфейса. */
+    val buttonStyle: ButtonStyle = ButtonStyle.MODERN,
 ) {
     val isTmdbConfigured: Boolean get() = tmdbApiKey.isNotBlank()
 
