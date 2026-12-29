@@ -4,12 +4,15 @@ import android.app.Application
 import android.util.Log
 import com.topikvideo.app.crash.CrashReporter
 import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.security.SignatureVerifier
 
 /** Application-класс TopikVideo: ставит обработчик ошибок и собирает зависимости. */
 class TopikVideoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Anti-Tamper: в release-сборке сверяем подпись пакета до любой инициализации.
+        SignatureVerifier.enforce(this)
         CrashReporter.install(this)
         try {
             AppGraph.init(this)

@@ -15,8 +15,8 @@ android {
         applicationId = "com.topikvideo.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.4.0-beta.4"
+        versionCode = 29
+        versionName = "1.4.0"
 
         buildConfigField(
             "String",
@@ -25,7 +25,15 @@ android {
         )
 
         // Канал сборки: false — Beta, true — Stable.
-        buildConfigField("boolean", "IS_STABLE", "false")
+        buildConfigField("boolean", "IS_STABLE", "true")
+
+        // SHA-256 отпечаток сертификата релизной подписи (anti-tamper).
+        // При несовпадении подписи установленного пакета приложение завершает работу.
+        buildConfigField(
+            "String",
+            "RELEASE_CERT_SHA256",
+            "\"05126e5cfe5910077b09dc9a67608090f286641ce379f3ce39a153504e31c7ef\"",
+        )
 
         buildConfigField(
             "String",
@@ -46,9 +54,25 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            // Постоянный релизный ключ (не коммитится, см. .gitignore).
+            storeFile = rootProject.file("keystore/topikvideo_release.jks")
+            storePassword = "TopikVideo2026Secure"
+            keyAlias = "topikvideo"
+            keyPassword = "TopikVideo2026Secure"
+            // v1+v2: v2 — основная проверка, v1 — совместимость с Android 7/8
+            // (анти-тампер на API < 28 читает подпись через GET_SIGNATURES).
+            enableV1Signing = true
+            enableV2Signing = true
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

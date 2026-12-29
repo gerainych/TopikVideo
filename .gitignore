@@ -14,3 +14,7 @@ app/build/
 *.aab
 *.keystore
 !debug.keystore
+
+# Релизный ключ подписи — НИКОГДА не должен попасть в публичный репозиторий
+keystore/
+*.jks
