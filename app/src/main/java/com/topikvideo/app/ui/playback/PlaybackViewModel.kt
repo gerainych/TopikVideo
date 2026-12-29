@@ -6,18 +6,15 @@ import com.topikvideo.app.data.magnet.MagnetLink
 import com.topikvideo.app.data.settings.PlayerType
 import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.di.AppGraph
+import com.topikvideo.app.di.NetworkModule
 import com.topikvideo.app.domain.model.PlaybackSource
-import kotlinx.coroutines.CoroutineStart
+import com.topikvideo.app.torrent.TorrServerBinaryManager
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface PlaybackState {
     data object Idle : PlaybackState
@@ -134,41 +131,19 @@ class PlaybackViewModel : ViewModel() {
         )
     }
 
-    /** Встроенный libtorrent4j: ждём появления потока в локальном HTTP-сервере. */
-    private suspend fun prepareInternal(request: PlayRequest): ActivePlayback = coroutineScope {
-        val engine = AppGraph.sessions.ensureInternalStreaming()
-        val rejected = MutableStateFlow(emptySet<String>())
-        val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
-            engine.rejected.collect { hash -> rejected.update { it + hash } }
-        }
-        val hash = AppGraph.playbackStarter.start(request.source, request.episode).getOrThrow()
-        // Предыдущая раздача не должна отнимать скорость у новой; ту же самую не перезапускаем.
-        if (infoHash != hash) release()
-        infoHash = hash
-        val ready = withTimeoutOrNull(PREPARE_TIMEOUT_MS) {
-            combine(AppGraph.streamRegistry.streams, rejected) { streams, bad ->
-                check(hash !in bad) { "В этой раздаче нет видео. Выберите другой вариант." }
-                streams[hash]
-            }.first { it != null }
-        } ?: error("Не удалось начать загрузку. Выберите другой вариант.")
-        watcher.cancel()
-
-        val entry = AppGraph.historyRepository.markStarted(request.historyEntry(hash, ready.fileName))
-        val player = request.player ?: AppGraph.settingsRepository.settings.first().preferredPlayer
-        val saved = resumePosition(request, entry.positionMs)
-        val startPosition = request.startPositionMs ?: saved
-        ActivePlayback(
-            url = ready.url,
-            title = entry.title,
-            historyKey = entry.key,
-            startPositionMs = startPosition,
-            player = player,
-            internalEngine = true,
-            tmdbId = request.media?.id,
-            mediaType = request.media?.type,
-            season = request.episode?.season ?: 0,
-            episode = request.episode?.episode ?: 0,
-        )
+    /**
+     * Встроенный движок: чистый бинарник TorrServer на 127.0.0.1:8091.
+     *
+     * Если сервер ещё не отвечает, бинарник автоматически скачивается (filesDir/torrserver_bin),
+     * получает права на выполнение и запускается в фоне; поток отдаётся только после
+     * готовности `/echo`. Адрес раздачи/потока формирует тот же внешний клиент, у которого
+     * в AppGraph для режима INTERNAL зафиксирован порт 8091.
+     */
+    private suspend fun prepareInternal(request: PlayRequest): ActivePlayback {
+        TorrServerBinaryManager
+            .ensureRunning(AppGraph.appContext, NetworkModule.localOkHttpClient)
+            .getOrThrow()
+        return prepareExternal(request)
     }
 
     /** Позиция для продолжения: по tmdbId из Room, иначе — из истории (magnet). */

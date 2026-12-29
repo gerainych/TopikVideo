@@ -21,7 +21,7 @@ android {
         buildConfigField(
             "String",
             "BUILD_DATE",
-            "\"27.12.2026\"",
+            "\"30.12.2026\"",
         )
 
         // Канал сборки: false — Beta, true — Stable.

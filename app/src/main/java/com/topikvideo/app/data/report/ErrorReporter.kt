@@ -28,7 +28,7 @@ object ErrorReporter {
     private const val ENDPOINT = "https://round-mouse-5b42.gerainych.workers.dev/report"
 
     /** Имя накопительного файла ошибок, которое указывается в отчёте. */
-    private const val LOG_FILE_NAME = "ToViRep.txt"
+    private const val LOG_FILE_NAME = "ToViRep.log"
 
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
@@ -48,7 +48,7 @@ object ErrorReporter {
                 player = settings.preferredPlayer.name,
                 networkErrors = NetworkErrorLog.snapshot(),
                 crash = CrashReporter.read(context),
-                // Данные накопительного лога ошибок ToViRep.txt + имя файла для разработчика.
+                // Данные накопительного лога ошибок ToViRep.log + имя файла для разработчика.
                 errorLog = ErrorLogManager.read(),
                 logFileName = LOG_FILE_NAME,
             )
@@ -79,7 +79,7 @@ object ErrorReporter {
         val networkErrors: List<String>,
         val crash: String?,
         val errorLog: String? = null,
-        /** Имя файла накопительного лога ошибок (ToViRep.txt). */
-        val logFileName: String = "ToViRep.txt",
+        /** Имя файла накопительного лога ошибок (ToViRep.log). */
+        val logFileName: String = "ToViRep.log",
     )
 }

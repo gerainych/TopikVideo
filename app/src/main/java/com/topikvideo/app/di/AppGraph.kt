@@ -20,6 +20,7 @@ import com.topikvideo.app.data.settings.InterfaceMode
 import com.topikvideo.app.data.settings.AppSettings
 import com.topikvideo.app.data.settings.PlayerSkin
 import com.topikvideo.app.data.settings.SettingsRepository
+import com.topikvideo.app.data.settings.TorrentEngineType
 import com.topikvideo.app.data.tmdb.TmdbClient
 import com.topikvideo.app.data.tmdb.TmdbDataSource
 import com.topikvideo.app.data.tmdb.TmdbDiagnostics
@@ -27,6 +28,7 @@ import com.topikvideo.app.data.torznab.SourceAggregator
 import com.topikvideo.app.data.torznab.TorznabClient
 import com.topikvideo.app.data.trackers.TrackersRepository
 import com.topikvideo.app.stream.LocalStreamServer
+import com.topikvideo.app.torrent.TorrServerBinaryManager
 import com.topikvideo.app.torrent.TorrentEngineManager
 import com.topikvideo.app.torrent.TorrentEngineState
 import java.io.File
@@ -107,7 +109,16 @@ object AppGraph {
             externalTorrServerClient = ExternalTorrServerClient(
                 httpClient = NetworkModule.okHttpClient,
                 localHttpClient = NetworkModule.localOkHttpClient,
-                baseUrlProvider = { currentSettings().torrServerUrl },
+                // Встроенный движок отдаёт поток бинарником TorrServer на 127.0.0.1:8091;
+                // внешний режим использует адрес из настроек.
+                baseUrlProvider = {
+                    val settings = currentSettings()
+                    if (settings.torrentEngine == TorrentEngineType.INTERNAL) {
+                        AppSettings.DEFAULT_TORRSERVER_URL
+                    } else {
+                        settings.torrServerUrl
+                    }
+                },
                 json = NetworkModule.json,
             )
             sessions = PlaybackSessions(
@@ -238,6 +249,12 @@ object AppGraph {
         // Диагностический запрос к TMDB (эталонный movie/550) — результат попадёт на экран ошибки.
         launchSafely("проверка сети") { TmdbDiagnostics.runStartupProbe(NetworkModule.okHttpClient) }
         launchSafely("трекеры") { trackersRepository.refreshIfNeeded() }
+        // Встроенный движок: заранее поднимаем бинарник TorrServer на 127.0.0.1:8091.
+        launchSafely("встроенный торрент-движок") {
+            if (settingsRepository.settings.first().torrentEngine == TorrentEngineType.INTERNAL) {
+                TorrServerBinaryManager.ensureRunning(appContext, NetworkModule.localOkHttpClient)
+            }
+        }
         launchSafely("загрузчик картинок") {
             interfaceMode().collect { mode ->
                 val previous = Coil.imageLoader(appContext)

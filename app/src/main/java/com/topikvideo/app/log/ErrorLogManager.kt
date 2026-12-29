@@ -9,18 +9,20 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Накопительный файл сбора ошибок (filesDir/ToViRep.txt).
+ * Накопительный файл сбора ошибок (filesDir/ToViRep.log).
  *
  * Сюда попадают сетевые сбои, ошибки плееров, SpeechRecognizer и необработанные
  * исключения. Размер ограничен 100 КБ: при переполнении старые записи отбрасываются.
- * Старое имя error_log.txt автоматически переносится в ToViRep.txt при старте.
+ * Расширение `.log` (а не `.txt`) выбрано намеренно: Проводник Windows не пытается
+ * строить предпросмотр текста и не зависает при скачивании файла на ПК.
+ * Прежние имена (error_log.txt, ToViRep.txt) автоматически переносятся в ToViRep.log.
  */
 object ErrorLogManager {
 
-    private const val FILE_NAME = "ToViRep.txt"
+    private const val FILE_NAME = "ToViRep.log"
 
-    /** Прежнее имя накопительного файла: переносится в [FILE_NAME] при старте. */
-    private const val LEGACY_FILE_NAME = "error_log.txt"
+    /** Прежние имена накопительного файла: переносятся в [FILE_NAME] при старте. */
+    private val LEGACY_FILE_NAMES = listOf("ToViRep.txt", "error_log.txt")
 
     private const val MAX_BYTES = 100 * 1024
 
@@ -34,19 +36,21 @@ object ErrorLogManager {
         migrateLegacyFile(context.applicationContext)
     }
 
-    /** Переносит содержимое старого error_log.txt в ToViRep.txt и удаляет прежний файл. */
+    /** Переносит содержимое прежних файлов (ToViRep.txt, error_log.txt) в ToViRep.log. */
     private fun migrateLegacyFile(context: Context) {
         runCatching {
-            val legacy = File(context.filesDir, LEGACY_FILE_NAME)
-            if (!legacy.exists()) return
             val target = File(context.filesDir, FILE_NAME)
-            val legacyText = legacy.readText()
-            if (target.exists()) {
-                target.appendText(legacyText)
-            } else {
-                target.writeText(legacyText)
+            LEGACY_FILE_NAMES.forEach { legacyName ->
+                val legacy = File(context.filesDir, legacyName)
+                if (!legacy.exists()) return@forEach
+                val legacyText = legacy.readText()
+                if (target.exists()) {
+                    target.appendText(legacyText)
+                } else {
+                    target.writeText(legacyText)
+                }
+                legacy.delete()
             }
-            legacy.delete()
         }
     }
 
