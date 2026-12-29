@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,9 +40,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -191,64 +194,76 @@ private fun ClassicSettingsLayout(
         }
     }
 
-    Row(modifier = Modifier.fillMaxSize()) {
-        // Левая панель: дерево разделов.
-        Column(
+    // Overscan-защита TV: поля по краям, чтобы меню не уезжало за левый край экрана.
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = LocalDensity.current.density,
+            fontScale = 0.85f,
+        ),
+    ) {
+        Row(
             modifier = Modifier
-                .fillMaxHeight()
-                .weight(0.22f)
-                .padding(horizontal = 12.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .fillMaxSize()
+                .padding(horizontal = 28.dp, vertical = 18.dp),
         ) {
-            Text(
-                text = "TopikVideo",
-                style = MaterialTheme.typography.titleLarge,
-                color = TopikColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            )
-            val items = listOf(
-                SettingsTab.GENERAL to strings.tabGeneral,
-                SettingsTab.PLAYER to strings.tabPlayer,
-                SettingsTab.NETWORK to strings.tabNetwork,
-                SettingsTab.ABOUT to strings.about,
-            )
-            items.forEachIndexed { index, (tab, label) ->
-                ClassicMenuItem(
-                    label = label,
-                    selected = state.tab == tab,
-                    focusRequester = if (index == 0) firstItemFocus else null,
-                    onFocus = { leftHasFocus = true },
-                    onClick = { viewModel.selectTab(tab) },
-                )
-            }
-        }
-
-        // Вертикальная разделительная линия.
-        Box(Modifier.fillMaxHeight().width(1.dp).background(TopikColors.Outline))
-
-        // Правая панель: плашка-заголовок и содержимое раздела.
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .weight(0.78f)
-                .onFocusChanged { leftHasFocus = !it.hasFocus },
-        ) {
-            ClassicHeaderPlaque(tab = state.tab, strings = strings)
+            // Левая панель: дерево разделов.
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .fillMaxHeight()
+                    .weight(0.22f)
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                when (state.tab) {
-                    SettingsTab.GENERAL -> GeneralTab(state, viewModel, strings, remember { FocusRequester() })
-                    SettingsTab.PLAYER -> PlayerTab(state, viewModel, strings)
-                    SettingsTab.NETWORK -> NetworkTab(state, viewModel, strings)
-                    SettingsTab.ABOUT -> AboutTab(state, viewModel, strings)
+                Text(
+                    text = "TopikVideo",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TopikColors.TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+                val items = listOf(
+                    SettingsTab.GENERAL to strings.tabGeneral,
+                    SettingsTab.PLAYER to strings.tabPlayer,
+                    SettingsTab.NETWORK to strings.tabNetwork,
+                    SettingsTab.ABOUT to strings.about,
+                )
+                items.forEachIndexed { index, (tab, label) ->
+                    ClassicMenuItem(
+                        label = label,
+                        selected = state.tab == tab,
+                        focusRequester = if (index == 0) firstItemFocus else null,
+                        onFocus = { leftHasFocus = true },
+                        onClick = { viewModel.selectTab(tab) },
+                    )
                 }
-                Spacer(Modifier.height(24.dp))
+            }
+
+            // Вертикальная разделительная линия.
+            Box(Modifier.fillMaxHeight().width(1.dp).background(TopikColors.Outline))
+
+            // Правая панель: плашка-заголовок и содержимое раздела.
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .weight(0.78f)
+                    .onFocusChanged { leftHasFocus = !it.hasFocus },
+            ) {
+                ClassicHeaderPlaque(tab = state.tab, strings = strings)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when (state.tab) {
+                        SettingsTab.GENERAL -> GeneralTab(state, viewModel, strings, remember { FocusRequester() })
+                        SettingsTab.PLAYER -> PlayerTab(state, viewModel, strings)
+                        SettingsTab.NETWORK -> NetworkTab(state, viewModel, strings)
+                        SettingsTab.ABOUT -> AboutTab(state, viewModel, strings)
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
     }

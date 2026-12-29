@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -119,7 +120,7 @@ fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel
                     onValueChange = viewModel::onQueryChange,
                     placeholder = "Поиск фильмов и сериалов...",
                     onSubmit = { viewModel.search() },
-                    modifier = Modifier.weight(1f).focusRequester(focus),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).focusRequester(focus),
                 )
             } else {
                 TopikTextField(
@@ -131,8 +132,14 @@ fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel
                     modifier = Modifier.weight(1f).focusRequester(focus),
                 )
             }
-            MicButton(onClick = ::startVoiceSearch)
-            TvButton("Найти", { viewModel.search() }, primary = true)
+            MicButton(onClick = ::startVoiceSearch, modifier = Modifier.wrapContentWidth())
+            TvButton(
+                text = "Найти",
+                onClick = { viewModel.search() },
+                primary = true,
+                modifier = Modifier.wrapContentWidth(),
+                fillWidth = false,
+            )
         }
 
         when {
@@ -166,7 +173,6 @@ private fun ClassicSearchField(
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
-            .fillMaxWidth()
             .heightIn(min = 52.dp)
             .background(Color(0xFF121622), shape)
             .border(1.dp, TopikColors.Outline, shape)
@@ -245,9 +251,10 @@ private fun PosterGrid(items: List<MediaSummary>, side: androidx.compose.ui.unit
 
 /** Кнопка голосового поиска с нарисованной иконкой микрофона. */
 @Composable
-private fun MicButton(onClick: () -> Unit) {
+private fun MicButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
+            .wrapContentWidth()
             .size(56.dp)
             .tvClickable(RoundedCornerShape(14.dp), onClick = onClick)
             .background(TopikColors.FieldBackground)

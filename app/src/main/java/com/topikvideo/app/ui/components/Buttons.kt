@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -47,10 +48,12 @@ fun TvButton(
     modifier: Modifier = Modifier,
     primary: Boolean = false,
     enabled: Boolean = true,
+    // false — компактная кнопка по содержимому (например, в строке поиска).
+    fillWidth: Boolean = true,
 ) {
     when (LocalButtonStyle.current) {
         ButtonStyle.MODERN -> ModernButton(text, onClick, modifier, primary, enabled)
-        ButtonStyle.CLASSIC -> MenuButton(text, onClick, modifier, primary, enabled)
+        ButtonStyle.CLASSIC -> MenuButton(text, onClick, modifier, primary, enabled, fillWidth)
     }
 }
 
@@ -156,13 +159,16 @@ private fun MenuButton(
     modifier: Modifier,
     primary: Boolean,
     enabled: Boolean,
+    fillWidth: Boolean,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(6.dp)
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier.then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.wrapContentWidth()),
+    ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.wrapContentWidth())
                 .clip(shape)
                 .background(if (focused) Color(0xFF1565C0) else Color.Transparent)
                 .border(2.5.dp, if (focused) Color.White else Color.Transparent, shape)

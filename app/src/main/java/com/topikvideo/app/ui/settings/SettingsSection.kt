@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -133,7 +132,7 @@ fun SettingsSection(
     }
 }
 
-/** Секция-«GroupBox» классического меню: тонкая рамка и заголовок группы на верхней грани. */
+/** Секция-«GroupBox» классического меню: тонкая рамка и заголовок группы стандартным потоком. */
 @Composable
 private fun GroupSection(
     title: String,
@@ -141,12 +140,21 @@ private fun GroupSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxWidth().padding(top = 8.dp)) {
+    // Заголовок группы идёт обычным потоком Column и не перекрывает текст описания.
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            softWrap = true,
+        )
+        Spacer(Modifier.height(6.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .border(1.dp, Color(0xFFBFC6D2), RoundedCornerShape(4.dp))
-                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         ) {
             Text(
                 text = subtitle,
@@ -157,18 +165,6 @@ private fun GroupSection(
             Spacer(Modifier.height(8.dp))
             content()
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            softWrap = true,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(x = 12.dp, y = 2.dp)
-                .background(TopikColors.Background)
-                .padding(horizontal = 6.dp),
-        )
     }
 }
 
