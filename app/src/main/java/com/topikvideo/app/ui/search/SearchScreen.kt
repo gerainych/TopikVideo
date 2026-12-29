@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -53,17 +53,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.topikvideo.app.data.settings.ButtonStyle
 import com.topikvideo.app.domain.model.MediaSummary
 import com.topikvideo.app.ui.components.LoadingView
 import com.topikvideo.app.ui.components.MediaPosterCard
 import com.topikvideo.app.ui.components.MessageView
 import com.topikvideo.app.ui.components.PosterWidth
-import com.topikvideo.app.ui.components.TopikTextField
 import com.topikvideo.app.ui.components.TvButton
 import com.topikvideo.app.ui.components.TvChip
 import com.topikvideo.app.ui.components.caption
-import com.topikvideo.app.ui.theme.LocalButtonStyle
 import com.topikvideo.app.ui.theme.TopikColors
 import com.topikvideo.app.ui.theme.screenPadding
 import com.topikvideo.app.ui.theme.tvClickable
@@ -110,34 +107,24 @@ fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = side),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (LocalButtonStyle.current == ButtonStyle.CLASSIC) {
-                ClassicSearchField(
-                    value = state.query,
-                    onValueChange = viewModel::onQueryChange,
-                    placeholder = "Поиск фильмов и сериалов...",
-                    onSubmit = { viewModel.search() },
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).focusRequester(focus),
-                )
-            } else {
-                TopikTextField(
-                    value = state.query,
-                    onValueChange = viewModel::onQueryChange,
-                    placeholder = "Название фильма или сериала",
-                    imeAction = ImeAction.Search,
-                    onSubmit = { viewModel.search() },
-                    modifier = Modifier.weight(1f).focusRequester(focus),
-                )
-            }
-            MicButton(onClick = ::startVoiceSearch, modifier = Modifier.wrapContentWidth())
+            // Поле ввода: всегда широкое (weight), фиксированная высота — текст не «схлопывается».
+            SearchInputField(
+                value = state.query,
+                onValueChange = viewModel::onQueryChange,
+                placeholder = "Поиск фильмов и сериалов...",
+                onSubmit = { viewModel.search() },
+                modifier = Modifier.weight(1f).height(52.dp).focusRequester(focus),
+            )
+            MicButton(onClick = ::startVoiceSearch, modifier = Modifier.size(52.dp))
             TvButton(
                 text = "Найти",
                 onClick = { viewModel.search() },
                 primary = true,
-                modifier = Modifier.wrapContentWidth(),
+                modifier = Modifier.wrapContentWidth().height(52.dp),
                 fillWidth = false,
             )
         }
@@ -158,11 +145,12 @@ fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel
 }
 
 /**
- * Поле поиска режима «Классическое меню»: надёжный BasicTextField с фиксированной
- * минимальной высотой, явным белым текстом и курсором — текст не «схлопывается».
+ * Поле поиска: строго горизонтальный однострочный BasicTextField фиксированной
+ * высоты. Placeholder намеренно однострочный (maxLines = 1, softWrap = false),
+ * чтобы текст не выводился вертикальным столбиком.
  */
 @Composable
-private fun ClassicSearchField(
+private fun SearchInputField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -173,10 +161,10 @@ private fun ClassicSearchField(
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
-            .heightIn(min = 52.dp)
+            .height(52.dp)
             .background(Color(0xFF121622), shape)
             .border(1.dp, TopikColors.Outline, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp)
             .onPreviewKeyEvent { event ->
                 val direction = when (event.key) {
                     Key.DirectionUp -> FocusDirection.Up
@@ -189,17 +177,23 @@ private fun ClassicSearchField(
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
-            Text(text = placeholder, color = Color(0xFF9E9E9E), fontSize = 18.sp)
+            Text(
+                text = placeholder,
+                maxLines = 1,
+                softWrap = false,
+                color = Color(0xFF9E9E9E),
+                fontSize = 18.sp,
+            )
         }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
             textStyle = TextStyle(color = Color.White, fontSize = 18.sp),
             cursorBrush = SolidColor(Color.White),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSubmit() }, onGo = { onSubmit() }),
-            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -254,8 +248,7 @@ private fun PosterGrid(items: List<MediaSummary>, side: androidx.compose.ui.unit
 private fun MicButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .wrapContentWidth()
-            .size(56.dp)
+            .size(52.dp)
             .tvClickable(RoundedCornerShape(14.dp), onClick = onClick)
             .background(TopikColors.FieldBackground)
             .padding(14.dp),

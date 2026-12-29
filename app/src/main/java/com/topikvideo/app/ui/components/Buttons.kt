@@ -196,6 +196,7 @@ private fun MenuButton(
                 },
                 fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
+                softWrap = false,
             )
         }
         HorizontalDivider(color = TopikColors.Outline.copy(alpha = 0.5f))
@@ -214,6 +215,7 @@ private fun ButtonText(text: String, primary: Boolean, enabled: Boolean) {
         },
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
+        softWrap = false,
     )
 }
 
