@@ -48,6 +48,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,16 +116,16 @@ fun SearchScreen(onOpenMedia: (MediaSummary) -> Unit, viewModel: SearchViewModel
             SearchInputField(
                 value = state.query,
                 onValueChange = viewModel::onQueryChange,
-                placeholder = "Поиск фильмов и сериалов...",
+                placeholder = "Введите название фильма или сериала...",
                 onSubmit = { viewModel.search() },
-                modifier = Modifier.weight(1f).height(52.dp).focusRequester(focus),
+                modifier = Modifier.fillMaxWidth(0.75f).focusRequester(focus),
             )
-            MicButton(onClick = ::startVoiceSearch, modifier = Modifier.size(52.dp))
+            MicButton(onClick = ::startVoiceSearch, modifier = Modifier.size(54.dp))
             TvButton(
                 text = "Найти",
                 onClick = { viewModel.search() },
                 primary = true,
-                modifier = Modifier.wrapContentWidth().height(52.dp),
+                modifier = Modifier.wrapContentWidth().height(54.dp),
                 fillWidth = false,
             )
         }
@@ -161,9 +162,10 @@ private fun SearchInputField(
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
-            .height(52.dp)
-            .background(Color(0xFF121622), shape)
-            .border(1.dp, TopikColors.Outline, shape)
+            .fillMaxWidth(0.75f)
+            .height(54.dp)
+            .background(Color(0xFF1A2234), shape)
+            .border(2.dp, Color.White, shape)
             .padding(horizontal = 16.dp)
             .onPreviewKeyEvent { event ->
                 val direction = when (event.key) {
@@ -181,7 +183,7 @@ private fun SearchInputField(
                 text = placeholder,
                 maxLines = 1,
                 softWrap = false,
-                color = Color(0xFF9E9E9E),
+                color = Color(0xFFB0BEC5),
                 fontSize = 18.sp,
             )
         }
@@ -190,7 +192,7 @@ private fun SearchInputField(
             onValueChange = onValueChange,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            textStyle = TextStyle(color = Color.White, fontSize = 18.sp),
+            textStyle = TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium),
             cursorBrush = SolidColor(Color.White),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSubmit() }, onGo = { onSubmit() }),
